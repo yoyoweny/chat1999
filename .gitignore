@@ -1,0 +1,18 @@
+# Keep repository 100% pure source code — never commit secrets, local deploy overrides, or build artifacts.
+config_pub
+.deploy.env
+node_modules/
+.wrangler/
+dist/
+build/
+.dev.vars
+.env
+.env.*
+!.env.example
+!.deploy.env.example
+!.dev.vars.example
+*.log
+*.tgz
+*.tar.gz
+*.zip
+.DS_Store

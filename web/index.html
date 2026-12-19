@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Chat1999 千禧智能在线 — 跨世纪互联网人工智能对话系统</title>
+  <link rel="stylesheet" href="/styles/portal1999.css" />
+</head>
+<body>
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+  <div class="shell">
+    <!-- 1. In-Universe 1999 Header (Zero 4th-wall breaking copy!) -->
+    <header class="bevel-out hero-header">
+      <div class="header-topbar">
+        <span class="header-date">公元 1999 年 12 月 31 日 星期五 · 农历己卯年冬月廿四</span>
+        <div class="header-toplinks">
+          <a id="linkSetHome">设为首页</a>
+          <span>|</span>
+          <a id="linkBookmark">加入收藏</a>
+          <span>|</span>
+          <a href="#guestbookSection">访客留言簿</a>
+        </div>
+      </div>
+
+      <div class="header-main">
+        <div class="brand-lockup">
+          <!-- Pixel CRT & Globe Emblem -->
+          <svg width="42" height="40" viewBox="0 0 42 40" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="2" width="38" height="27" fill="#d4d0c8" stroke="#000000" stroke-width="1"/>
+            <rect x="3" y="3" width="36" height="25" fill="none" stroke="#ffffff" stroke-width="1"/>
+            <rect x="6" y="6" width="30" height="19" fill="#001b33" stroke="#808080" stroke-width="1"/>
+            <circle cx="21" cy="15" r="7" fill="#004488" stroke="#33ff66" stroke-width="1"/>
+            <line x1="14" y1="15" x2="28" y2="15" stroke="#33ff66" stroke-width="1"/>
+            <line x1="21" y1="8" x2="21" y2="22" stroke="#33ff66" stroke-width="1"/>
+            <rect x="14" y="29" width="14" height="4" fill="#808080" stroke="#000000" stroke-width="1"/>
+            <rect x="8" y="33" width="26" height="5" fill="#c0c0c0" stroke="#000000" stroke-width="1"/>
+            <rect x="30" y="26" width="4" height="2" fill="#00ff44"/>
+          </svg>
+          <div class="brand-titles">
+            <div class="title-row">
+              <h1 class="hero-title">Chat1999</h1>
+              <span class="ver-badge">v1.0 千禧公测版</span>
+            </div>
+            <p class="hero-pitch">迈向 2000 新世纪 —— 全球互联网在线人工智能问答终端</p>
+          </div>
+        </div>
+
+        <div class="header-right-tools">
+          <div class="bevel-field y2k-lcd-box" title="2000年零点跨年实时倒计时">
+            <span class="y2k-tag">Y2K 倒计时</span>
+            <span class="y2k-digits" id="y2kLiveTimer">02:14:59</span>
+          </div>
+          <button
+            type="button"
+            id="btnSnow"
+            class="btn-retro snow-btn"
+            aria-label="切换飘雪"
+            aria-pressed="true"
+            title="开关跨年夜飘雪特效"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <g stroke="#1f5fa8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(0 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(60 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(120 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(180 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(240 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(300 12 12)"></path>
+              </g>
+              <g stroke="#9bdcff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(0 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(60 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(120 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(180 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(240 12 12)"></path>
+                <path d="M12 12V2.5M12 6.5L9.3 3.8M12 6.5L14.7 3.8" transform="rotate(300 12 12)"></path>
+              </g>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. In-Universe 1999 Terminal Bulletin Marquee -->
+    <div class="bevel-field marquee-box">
+      <div class="marquee-inner">
+        <span id="marqueeA">*** 欢迎拨号接入 Chat1999 千禧人工智能在线主机 *** 本站已完成 2000 年“千年虫(Y2K)”跨年联调测试，系统运行正常 *** 建议使用 IE 5.0 或 Netscape Communicator 4.7 (800×600 真彩色) 浏览 *** 知识库最新收录日期：1999 年 12 月 31 日 *** 欢迎在页面底部访客留言簿签名迎接新世纪 ***</span>
+        <span id="marqueeB" aria-hidden="true">*** 欢迎拨号接入 Chat1999 千禧人工智能在线主机 *** 本站已完成 2000 年“千年虫(Y2K)”跨年联调测试，系统运行正常 *** 建议使用 IE 5.0 或 Netscape Communicator 4.7 (800×600 真彩色) 浏览 *** 知识库最新收录日期：1999 年 12 月 31 日 *** 欢迎在页面底部访客留言簿签名迎接新世纪 ***</span>
+      </div>
+    </div>
+
+    <!-- 3. Single Pure Conversation Window -->
+    <main class="bevel-out chat-window">
+      <div class="win-titlebar">
+        <span>Chat1999 — 在线对话终端 (56.0 Kbps V.90)</span>
+        <div class="win-controls" aria-hidden="true">
+          <span class="bevel-out win-ctrl">─</span>
+          <span class="bevel-out win-ctrl">□</span>
+          <span class="bevel-out win-ctrl">✕</span>
+        </div>
+      </div>
+
+      <div class="win-toolbar">
+        <div class="win-toolbar-left">
+          <button type="button" class="btn-retro" id="btnNewChat">+ 新对话</button>
+          <button type="button" class="btn-retro" id="btnHistory" aria-pressed="false">历史记录</button>
+          <button type="button" class="btn-retro" id="btnShare" disabled>分享对话</button>
+        </div>
+        <div class="win-toolbar-right">
+          <span class="status-text" id="statusText">● 主机已联机 · 知识库更新至 1999-12-31</span>
+        </div>
+      </div>
+
+      <div class="shared-notice" id="sharedNotice" hidden>
+        <span id="sharedNoticeText">正在调阅历史分享对话存档。</span>
+        <button type="button" class="btn-retro" id="btnStartOwn">开启新对话</button>
+      </div>
+
+      <div class="window-workspace">
+        <aside class="bevel-field history-pane" id="historyPane" hidden>
+          <div class="history-pane-head">
+            <span>本地对话记录</span>
+            <button type="button" class="history-close-btn" id="btnCloseHistory" title="收起列表">✕</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </aside>
+
+        <div class="bevel-field chat-viewport" id="chatViewport"></div>
+      </div>
+
+      <form class="input-bar" id="chatForm">
+        <textarea
+          id="chatInput"
+          class="bevel-field chat-input"
+          rows="1"
+          placeholder="请输入您想与 Chat1999 探讨的问题（按 Enter 发送，Shift+Enter 换行）……"
+          maxlength="2000"
+        ></textarea>
+        <button type="submit" class="btn-retro send-btn" id="btnSend">发 送</button>
+      </form>
+    </main>
+
+    <!-- 4. Rich Authentic 1999 Web Footer (Guestbook + 88x31 Badges + WebRing + Friend Links + Counter) -->
+    <footer class="bevel-out retro-footer" id="guestbookSection">
+      <!-- 4a. Live 1999 Millennium Guestbook -->
+      <section class="guestbook-card">
+        <div class="gb-header">
+          <span>📖 千禧夜访客留言簿 (Guestbook · 1999.12.31)</span>
+          <button type="button" class="btn-retro btn-xs" id="btnToggleGbForm">✍️ 我要签写留言</button>
+        </div>
+
+        <form class="gb-form" id="gbForm" hidden>
+          <input type="text" id="gbNick" class="bevel-field gb-input-nick" placeholder="您的网名" maxlength="16" value="拨号过客" />
+          <select id="gbMood" class="bevel-field gb-select-mood" aria-label="表情符号">
+            <option value=":-)">:-) 微笑</option>
+            <option value="^_^">^_^ 开心</option>
+            <option value="*_~">*_~ 眨眼</option>
+            <option value=":-O">:-O 惊叹</option>
+            <option value="T_T">T_T 感动</option>
+          </select>
+          <input type="text" id="gbContent" class="bevel-field gb-input-text" placeholder="写下一句留在 1999 跨年夜的话……" maxlength="120" />
+          <button type="submit" class="btn-retro btn-xs" id="btnGbSubmit">张贴留言</button>
+        </form>
+
+        <div class="bevel-field gb-entries" id="gbEntries">
+          <div class="gb-loading">正在从主机读取留言簿数据……</div>
+        </div>
+      </section>
+
+      <!-- 4b. Classic 1999 WebRing Navigation Bar -->
+      <div class="bevel-out webring-bar">
+        <span class="webring-side" id="btnRingPrev">&lt;&lt; 上一站点</span>
+        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042</span>
+        <span class="webring-side" id="btnRingNext">下一站点 &gt;&gt;</span>
+      </div>
+
+      <!-- 4c. Authentic 88x31 Pixel Micro-Badges Wall -->
+      <div class="badges-wall" aria-label="1999 网页认证徽章">
+        <div class="badge88 b-ie" title="Microsoft Internet Explorer 5.0 最佳浏览">
+          <span class="b-icon">e</span>
+          <span class="b-txt"><b>IE 5.0</b><small>Best Viewed</small></span>
+        </div>
+        <div class="badge88 b-ns" title="Netscape Communicator 4.7 兼容认证">
+          <span class="b-icon">N</span>
+          <span class="b-txt"><b>Netscape</b><small>Now! 4.7</small></span>
+        </div>
+        <div class="badge88 b-oicq" title="支持 OICQ 99b 在线寻呼">
+          <span class="b-icon">🐧</span>
+          <span class="b-txt"><b>OICQ 99b</b><small>中文网络寻呼</small></span>
+        </div>
+        <div class="badge88 b-winamp" title="Winamp MP3 Audio Ready">
+          <span class="b-icon">⚡</span>
+          <span class="b-txt"><b>WINAMP</b><small>MP3 Ready</small></span>
+        </div>
+        <div class="badge88 b-y2k" title="已通过 2000 年千年虫兼容性测试">
+          <span class="b-icon">✓</span>
+          <span class="b-txt"><b>Y2K OK!</b><small>千年虫免疫</small></span>
+        </div>
+        <div class="badge88 b-res" title="建议使用 800x600 16位真彩色显示模式">
+          <span class="b-icon">🖥</span>
+          <span class="b-txt"><b>800×600</b><small>16-Bit Color</small></span>
+        </div>
+      </div>
+
+      <!-- 4d. 1999 Portal & BBS Friend Links -->
+      <div class="friend-strip" id="friendStrip">
+        <strong>【1999 酷站链接】</strong>
+        <a data-name="新浪网">新浪网</a> |
+        <a data-name="搜狐分类目录">搜狐</a> |
+        <a data-name="网易个人主页">网易</a> |
+        <a data-name="四通利方论坛">四通利方</a> |
+        <a data-name="榕树下文学">榕树下</a> |
+        <a data-name="碧海银沙聊天室">碧海银沙</a> |
+        <a data-name="水木清华 BBS">水木清华</a> |
+        <a data-name="华军软件园">华军软件园</a> |
+        <a data-name="高能软件站">嬴政天下</a>
+      </div>
+
+      <!-- 4e. Construction Sign + Visitor Counter + 1999 Colophon -->
+      <div class="footer-bottom-row">
+        <div class="bevel-out construction-sign">
+          <div class="hazard-bar"></div>
+          <div class="construction-text">🚧 本站部分栏目正在建设中 · UNDER CONSTRUCTION</div>
+          <div class="hazard-bar"></div>
+        </div>
+
+        <div class="visitor-box">
+          <span class="visitor-label">自 1999 年建站以来您是第</span>
+          <div class="bevel-field digit-strip" id="visitorDigits" aria-label="访客计数">
+            <span class="digit-cell">0</span>
+            <span class="digit-cell">0</span>
+            <span class="digit-cell">2</span>
+            <span class="digit-cell">0</span>
+            <span class="digit-cell">0</span>
+            <span class="digit-cell">4</span>
+          </div>
+          <span class="visitor-label">位拨号访客</span>
+        </div>
+      </div>
+
+      <div class="colophon-1999">
+        建议使用 56K Modem (163/169) 拨号连接 · 最佳显示分辨率 800×600 · 站长信箱：<a id="linkMailWebmaster">webmaster@chat1999</a> · Copyright &copy; 1999 All Rights Reserved
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

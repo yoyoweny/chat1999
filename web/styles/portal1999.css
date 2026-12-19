@@ -1,0 +1,873 @@
+/* Chat1999 — Authentic 1999 Web Stylesheet (Immersive Header, Single Chat Dialog & Rich 1999 Footer) */
+
+:root {
+  --bg-desktop: #008080;
+  --face: #c0c0c0;
+  --highlight: #ffffff;
+  --light: #dfdfdf;
+  --shadow: #808080;
+  --dark: #0a0a0a;
+  --navy: #000080;
+  --title-to: #1084d0;
+  --terminal: #33ff66;
+}
+
+* {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg-desktop);
+  color: #000000;
+  font-family: "SimSun", "NSimSun", "Songti SC", "Times New Roman", serif;
+  font-size: 13px;
+}
+
+a {
+  color: #0000cc;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+a:hover {
+  color: #ff0000;
+  background: #ffffcc;
+}
+
+.bevel-out {
+  background: var(--face);
+  box-shadow:
+    inset -1px -1px 0 var(--dark),
+    inset 1px 1px 0 var(--highlight),
+    inset -2px -2px 0 var(--shadow),
+    inset 2px 2px 0 var(--light);
+}
+
+.bevel-field {
+  box-shadow:
+    inset -1px -1px 0 var(--highlight),
+    inset 1px 1px 0 var(--shadow),
+    inset -2px -2px 0 var(--light),
+    inset 2px 2px 0 var(--dark);
+}
+
+.btn-retro {
+  background: var(--face);
+  color: #000000;
+  border: none;
+  box-shadow:
+    inset -1px -1px 0 var(--dark),
+    inset 1px 1px 0 var(--highlight),
+    inset -2px -2px 0 var(--shadow),
+    inset 2px 2px 0 var(--light);
+  padding: 4px 11px;
+  font-family: "Tahoma", "SimSun", sans-serif;
+  font-size: 12.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+.btn-retro.btn-xs {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.btn-retro:active:not(:disabled),
+.btn-retro[aria-pressed="true"] {
+  box-shadow:
+    inset 1px 1px 0 var(--dark),
+    inset -1px -1px 0 var(--highlight),
+    inset 2px 2px 0 var(--shadow);
+  background: #b5b5b5;
+}
+
+.btn-retro:disabled {
+  color: var(--shadow);
+  cursor: default;
+}
+
+.shell {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 10px 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+/* 1. Authentic In-Universe 1999 Header */
+.hero-header {
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+}
+
+.header-topbar {
+  background: #d8d4c8;
+  border-bottom: 1px solid var(--shadow);
+  padding: 3px 8px;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #222222;
+}
+
+.header-toplinks {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.header-toplinks span {
+  color: #808080;
+}
+
+.header-main {
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hero-title {
+  margin: 0;
+  font-family: "Times New Roman", "SimSun", serif;
+  font-size: 32px;
+  line-height: 1;
+  font-weight: bold;
+  color: var(--navy);
+  text-shadow: 2px 2px 0 #ffffff, 3px 3px 0 #808080;
+}
+
+.ver-badge {
+  background: #cc0000;
+  color: #ffff99;
+  font-family: "SimSun", monospace;
+  font-size: 11px;
+  padding: 1px 5px;
+  border: 1px solid #660000;
+}
+
+.hero-pitch {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: #222222;
+}
+
+.header-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.y2k-lcd-box {
+  background: #001808;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.y2k-tag {
+  color: #99cc99;
+  font-size: 10.5px;
+  font-family: "SimSun", monospace;
+}
+
+.y2k-digits {
+  color: var(--terminal);
+  font-family: "Courier New", monospace;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.snow-btn {
+  padding: 6px 7px;
+}
+
+.snow-btn[aria-pressed="false"] {
+  opacity: 0.55;
+  box-shadow:
+    inset -1px -1px 0 var(--dark),
+    inset 1px 1px 0 var(--highlight),
+    inset -2px -2px 0 var(--shadow),
+    inset 2px 2px 0 var(--light);
+  background: var(--face);
+}
+
+/* 2. Terminal Marquee */
+.marquee-box {
+  background: #000000;
+  color: var(--terminal);
+  overflow: hidden;
+  padding: 4px 0;
+  font-family: "Courier New", "SimSun", monospace;
+  font-size: 12.5px;
+}
+
+.marquee-inner {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  animation: scrollMarquee 34s linear infinite;
+}
+
+.marquee-box:hover .marquee-inner {
+  animation-play-state: paused;
+}
+
+.marquee-inner span {
+  padding: 0 24px;
+  letter-spacing: 0.4px;
+}
+
+@keyframes scrollMarquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* 3. Conversation Window */
+.chat-window {
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+}
+
+.win-titlebar {
+  background: linear-gradient(90deg, var(--navy), var(--title-to));
+  color: #ffffff;
+  padding: 3px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: "Tahoma", "SimSun", sans-serif;
+  font-size: 12.5px;
+  font-weight: bold;
+}
+
+.win-controls {
+  display: flex;
+  gap: 2px;
+}
+
+.win-ctrl {
+  width: 16px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 1;
+  color: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Tahoma", sans-serif;
+  user-select: none;
+}
+
+.win-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 2px;
+  gap: 6px;
+  font-family: "Tahoma", "SimSun", sans-serif;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.win-toolbar-left, .win-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-text {
+  color: #005500;
+  font-size: 12px;
+}
+
+.shared-notice {
+  margin: 3px 3px 0;
+  padding: 5px 8px;
+  background: #ffffe1;
+  border: 1px solid #808000;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.shared-notice[hidden] {
+  display: none;
+}
+
+.window-workspace {
+  display: flex;
+  gap: 4px;
+  margin: 3px 2px;
+  height: 450px;
+}
+
+.history-pane {
+  width: 205px;
+  flex-shrink: 0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.history-pane[hidden] {
+  display: none;
+}
+
+.history-pane-head {
+  background: #e4e4e4;
+  border-bottom: 1px solid var(--shadow);
+  padding: 4px 7px;
+  font-family: "Tahoma", "SimSun", sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  color: #222;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.history-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 12px;
+  cursor: pointer;
+  color: #333;
+  padding: 0 3px;
+}
+
+.history-close-btn:hover {
+  color: #cc0000;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 6px;
+  font-family: "Tahoma", "SimSun", sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  color: #111;
+}
+
+.history-item:hover {
+  background: #eef3ff;
+}
+
+.history-item.active {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.history-item-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.history-item-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-item.active .history-item-title {
+  font-weight: bold;
+}
+
+.history-item-meta {
+  font-size: 10.5px;
+  opacity: 0.72;
+  margin-top: 1px;
+  font-family: "Courier New", "SimSun", monospace;
+}
+
+.history-del-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 1px 4px;
+  line-height: 1;
+}
+
+.history-del-btn:hover {
+  opacity: 1;
+  color: #ff4d4d;
+}
+
+/* Chat Viewport */
+.chat-viewport {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff;
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.empty-state {
+  margin: auto;
+  text-align: center;
+  max-width: 460px;
+  color: #444444;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 8px;
+}
+
+.empty-date {
+  font-family: "Courier New", "SimSun", monospace;
+  font-size: 12px;
+  color: #006600;
+  background: #f4f8f4;
+  border: 1px dashed #99bb99;
+  padding: 2px 8px;
+}
+
+.empty-headline {
+  font-size: 14.5px;
+  color: #000080;
+  margin: 0;
+}
+
+.msg-block {
+  font-size: 14.5px;
+  line-height: 1.68;
+  word-break: break-word;
+}
+
+.msg-role {
+  font-family: "Tahoma", "SimSun", sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 2px;
+}
+
+.msg-role.user {
+  color: #cc0000;
+}
+
+.msg-role.assistant {
+  color: #000080;
+}
+
+.msg-content {
+  white-space: pre-wrap;
+  color: #111111;
+}
+
+.thinking-toggle {
+  margin: 3px 0 5px;
+  font-size: 12px;
+  font-family: "Tahoma", "SimSun", sans-serif;
+}
+
+.thinking-toggle summary {
+  color: #666666;
+  cursor: pointer;
+  user-select: none;
+}
+
+.thinking-body {
+  margin-top: 4px;
+  padding: 6px 10px;
+  background: #f5f5f0;
+  border-left: 2px solid #999999;
+  color: #555555;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.typing-cursor {
+  display: inline-block;
+  font-family: "Courier New", monospace;
+  color: #000080;
+  animation: blink99 0.8s steps(2, start) infinite;
+}
+
+@keyframes blink99 {
+  to { visibility: hidden; }
+}
+
+.input-bar {
+  display: flex;
+  gap: 6px;
+  padding: 3px 2px 2px;
+}
+
+.chat-input {
+  flex: 1;
+  min-height: 40px;
+  max-height: 120px;
+  resize: vertical;
+  background: #ffffff;
+  border: none;
+  padding: 8px 10px;
+  font-family: "SimSun", "Songti SC", serif;
+  font-size: 14px;
+  line-height: 1.45;
+  outline: none;
+}
+
+.send-btn {
+  min-width: 78px;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+/* 4. Rich Authentic 1999 Web Footer */
+.retro-footer {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* 4a. Guestbook */
+.guestbook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gb-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: bold;
+  color: var(--navy);
+  font-size: 12.5px;
+}
+
+.gb-form {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.gb-form[hidden] {
+  display: none;
+}
+
+.gb-input-nick {
+  width: 96px;
+  border: none;
+  padding: 3px 6px;
+  font-family: "SimSun", serif;
+  font-size: 12px;
+  background: #fff;
+}
+
+.gb-select-mood {
+  border: none;
+  padding: 2px 4px;
+  font-family: "Courier New", "SimSun", monospace;
+  font-size: 12px;
+  background: #fff;
+}
+
+.gb-input-text {
+  flex: 1;
+  min-width: 180px;
+  border: none;
+  padding: 3px 6px;
+  font-family: "SimSun", serif;
+  font-size: 12px;
+  background: #fff;
+}
+
+.gb-entries {
+  background: #fffff5;
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 5px 8px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.gb-row {
+  border-bottom: 1px dotted #cccccc;
+  padding: 2px 0;
+}
+
+.gb-row:last-child {
+  border-bottom: none;
+}
+
+.gb-nick {
+  color: #000080;
+  font-weight: bold;
+}
+
+.gb-mood {
+  color: #cc0000;
+  font-family: "Courier New", monospace;
+  margin: 0 4px;
+}
+
+.gb-time {
+  color: #777777;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+/* 4b. WebRing Bar */
+.webring-bar {
+  background: #d8d4c8;
+  padding: 4px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.webring-side {
+  color: #0000cc;
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: "SimSun", monospace;
+}
+
+.webring-side:hover {
+  color: #ff0000;
+}
+
+.webring-center {
+  color: #222222;
+  text-align: center;
+}
+
+/* 4c. Classic 88x31 Pixel Micro-Badges */
+.badges-wall {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.badge88 {
+  width: 96px;
+  height: 31px;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #222222;
+  border-bottom: 1px solid #222222;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-family: "Tahoma", "SimSun", sans-serif;
+  user-select: none;
+}
+
+.badge88 .b-icon {
+  width: 27px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.badge88 .b-txt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 4px;
+  line-height: 1.05;
+}
+
+.badge88 .b-txt b {
+  font-size: 10px;
+}
+
+.badge88 .b-txt small {
+  font-size: 8.5px;
+}
+
+.b-ie { background: #e8eef7; color: #002266; }
+.b-ie .b-icon { background: #0055aa; color: #ffffff; font-family: Georgia, serif; font-style: italic; }
+
+.b-ns { background: #e4f2f2; color: #003333; }
+.b-ns .b-icon { background: #006666; color: #ffffff; font-family: Times, serif; }
+
+.b-oicq { background: #fff8dc; color: #332200; }
+.b-oicq .b-icon { background: #ffcc00; color: #000; font-size: 13px; }
+
+.b-winamp { background: #222222; color: #ffcc00; }
+.b-winamp .b-icon { background: #cc6600; color: #ffff66; font-size: 13px; }
+
+.b-y2k { background: #e8f8e8; color: #003300; }
+.b-y2k .b-icon { background: #008000; color: #ffffff; }
+
+.b-res { background: #ece9d8; color: #222222; }
+.b-res .b-icon { background: #404080; color: #ffffff; font-size: 12px; }
+
+/* 4d. 1999 Friend Links Strip */
+.friend-strip {
+  text-align: center;
+  font-size: 12px;
+  color: #444444;
+  padding: 4px 6px;
+  border-top: 1px groove #ffffff;
+  border-bottom: 1px groove #ffffff;
+  line-height: 1.65;
+}
+
+/* 4e. Bottom Construction + Counter Row */
+.footer-bottom-row {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.construction-sign {
+  padding: 3px;
+  width: 280px;
+}
+
+.hazard-bar {
+  height: 7px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    #ffcc00 0 7px,
+    #0a0a0a 7px 14px
+  );
+}
+
+.construction-text {
+  text-align: center;
+  font-family: "SimSun", "Tahoma", sans-serif;
+  font-size: 11.5px;
+  font-weight: bold;
+  padding: 3px 4px;
+}
+
+.visitor-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.visitor-label {
+  font-size: 12px;
+  color: #222222;
+}
+
+.digit-strip {
+  background: #000000;
+  padding: 2px;
+  display: inline-flex;
+  gap: 1px;
+}
+
+.digit-cell {
+  background: #001a08;
+  color: var(--terminal);
+  font-family: "Courier New", monospace;
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.colophon-1999 {
+  text-align: center;
+  font-size: 11.5px;
+  color: #444444;
+}
+
+#snowCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  .shell {
+    padding: 6px;
+  }
+  .hero-title {
+    font-size: 26px;
+  }
+  .window-workspace {
+    flex-direction: column;
+    height: 58vh;
+  }
+  .history-pane {
+    width: 100%;
+    max-height: 150px;
+  }
+  .chat-viewport {
+    padding: 12px;
+  }
+}

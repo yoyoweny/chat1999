@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local development (`npx wrangler dev`)
+# For production, configure via Cloudflare Worker Secrets:
+#   npx wrangler secret put RELIC_API_BASE
+#   npx wrangler secret put RELIC_API_KEY
+
+RELIC_API_BASE=<YOUR_OPENAI_COMPATIBLE_RELIC_V1_ENDPOINT>
+RELIC_API_KEY=<YOUR_RELIC_API_KEY>
