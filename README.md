@@ -2,7 +2,7 @@
 
 > 复刻 1999 年跨世纪之夜的中文互联网在线人工智能问答终端，底层直连知识物理截止于 **1999 年 12 月 31 日** 的预训练模型 `GeneralReasoning/Relic-Y2K-20B-Chat`（非现代大模型角色扮演），基于 **Cloudflare Workers + Static Assets + D1** 无服务器架构构建。
 
-**🌐 在线体验（Live Demo）：[https://1999.ravokitor.com](https://1999.ravokitor.com)**
+**🌐 在线体验（Live Demo）：[https://chat1999.ravokitor.com](https://chat1999.ravokitor.com)**
 
 ## 核心特性
 
