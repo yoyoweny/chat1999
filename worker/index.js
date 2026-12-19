@@ -8,7 +8,11 @@
  * - Sanitized upstream error responses & strict security headers
  */
 
-import { RELIC_SYSTEM_PROMPT, FALLBACK_1999_PROMPT } from "./prompts.js";
+import {
+  RELIC_SYSTEM_PROMPT,
+  CHINESE_WARM_POLISH_PROMPT,
+  FALLBACK_1999_PROMPT
+} from "./prompts.js";
 
 const MAX_BODY_BYTES = 65536;
 const ALLOWED_MOODS = new Set([":-)", "^_^", "*_~", ":-O", "T_T"]);
@@ -108,6 +112,74 @@ function splitThinking(rawContent = "", explicitReasoning = "") {
   return { thinking, reply: text };
 }
 
+const TRAD_TO_SIMP_MAP = {
+  "由於": "由于",
+  "這個": "这个",
+  "這些": "这些",
+  "這裡": "这里",
+  "告訴": "告诉",
+  "什麼": "什么",
+  "從": "从",
+  "們": "们",
+  "個": "个",
+  "詞": "词",
+  "說": "说",
+  "會": "会",
+  "對": "对",
+  "時": "时",
+  "過": "过",
+  "還": "还",
+  "沒": "没",
+  "來": "来",
+  "讓": "让",
+  "尋找": "寻找",
+  "幫助": "帮助",
+  "高興": "高兴",
+  "想想看想": "想想看"
+};
+
+function cleanChineseSurface(text = "") {
+  let out = String(text || "").trim();
+  for (const [k, v] of Object.entries(TRAD_TO_SIMP_MAP)) {
+    out = out.split(k).join(v);
+  }
+  return out;
+}
+
+async function polishChineseReply(env, draftReply) {
+  const cleaned = cleanChineseSurface(draftReply);
+  if (!env.AI || !cleaned || !/[\u4e00-\u9fff]/.test(cleaned)) {
+    return cleaned;
+  }
+  try {
+    const polishModel = env.CF_POLISH_MODEL || "@cf/zai-org/glm-4.7-flash";
+    const aiPromise = env.AI.run(polishModel, {
+      messages: [
+        { role: "system", content: CHINESE_WARM_POLISH_PROMPT },
+        { role: "user", content: `待润色草稿：\n${cleaned}` }
+      ],
+      temperature: 0.25,
+      max_tokens: 450,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("POLISH_TIMEOUT")), 2800)
+    );
+    const result = await Promise.race([aiPromise, timeoutPromise]);
+    const rawText =
+      typeof result?.response === "string"
+        ? result.response
+        : result?.choices?.[0]?.message?.content || "";
+    const polished = splitThinking(rawText).reply.replace(/^[“"']+|[”"']+$/g, "").trim();
+    if (polished && polished.length >= 6) {
+      return cleanChineseSurface(polished);
+    }
+  } catch {
+    // Automatic graceful degradation to Relic's raw output on timeout or neuron cap
+  }
+  return cleaned;
+}
+
 async function callRelicAPI({ baseUrl, apiKey, model, messages }) {
   const base = String(baseUrl || "").replace(/\/+$/, "");
   const res = await fetch(`${base}/chat/completions`, {
@@ -119,8 +191,10 @@ async function callRelicAPI({ baseUrl, apiKey, model, messages }) {
     body: JSON.stringify({
       model,
       messages,
-      temperature: 0.7,
-      max_tokens: 2048
+      temperature: 0.55,
+      top_p: 0.9,
+      presence_penalty: 0.35,
+      max_tokens: 1200
     })
   });
 
@@ -212,6 +286,7 @@ async function handleChat(request, env) {
         { role: "user", content: userMessage }
       ]
     });
+    out.reply = await polishChineseReply(env, out.reply);
   } else if (env.AI) {
     const result = await env.AI.run(env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b", {
       messages: [
