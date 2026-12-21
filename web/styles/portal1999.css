@@ -606,13 +606,24 @@ a:hover {
   display: none;
 }
 
+.gb-nick-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 3px;
+}
+
 .gb-input-nick {
-  width: 96px;
+  width: 112px;
   border: none;
   padding: 3px 6px;
   font-family: "SimSun", serif;
   font-size: 12px;
   background: #fff;
+}
+
+.gb-btn-dice {
+  padding: 1px 5px;
+  line-height: 1;
 }
 
 .gb-select-mood {

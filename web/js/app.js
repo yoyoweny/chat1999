@@ -8,6 +8,64 @@
 
 const SESSIONS_KEY = "chat1999_sessions_v3";
 const LEGACY_KEY_V2 = "chat1999_messages_v2";
+const NICK_KEY = "chat1999_guestbook_nick_v1";
+
+const NICK_PREFIXES_1999 = [
+  "蓝天", "轻风", "星夜", "追风", "沧海", "午夜", "绿茶", "海风", "晨露", "云端",
+  "微风", "青鸟", "白桦", "流星", "夜航", "晴空", "听雨", "踏雪", "枫叶", "雪夜"
+];
+const NICK_SUFFIXES_1999 = [
+  "过客", "少年", "行者", "书生", "网虫", "旅人", "夜猫", "小猫", "浪子",
+  "听客", "归人", "飞鱼", "清风", "漫步", "水手", "星光", "寻梦", "知音"
+];
+const NICK_SPECIALS_1999 = [
+  "56K小猫", "千禧夜行者", "163拨号客", "水木微风", "榕树下听风", "奔腾III客",
+  "绿屏终端", "午夜电台客", "磁带里的风", "零点跨年人", "世纪末旅人", "寻呼机99",
+  "软盘里的诗", "宿舍熄灯后", "蓝屏见证者", "跨世纪飞鸿"
+];
+const SEED_NICKS_1999 = new Set(["追风少年_99", "水木过客"]);
+
+function generateRetro1999Nick(exclude = "") {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  let nick = "";
+  for (let i = 0; i < 10; i++) {
+    if (Math.random() < 0.25) {
+      nick = pick(NICK_SPECIALS_1999);
+    } else {
+      nick = pick(NICK_PREFIXES_1999) + pick(NICK_SUFFIXES_1999);
+      if (Math.random() < 0.25 && nick.length <= 13) {
+        nick += "_99";
+      }
+    }
+    if (nick !== exclude && !SEED_NICKS_1999.has(nick)) {
+      return nick;
+    }
+  }
+  return nick || "微风旅人_99";
+}
+
+function persistGuestbookNick(nick) {
+  try {
+    localStorage.setItem(NICK_KEY, nick);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function initGuestbookNick() {
+  if (!els.gbNick) return;
+  let saved = "";
+  try {
+    saved = String(localStorage.getItem(NICK_KEY) || "").trim();
+  } catch {
+    // Ignore storage access errors
+  }
+  if (!saved || saved === "拨号过客") {
+    saved = generateRetro1999Nick();
+    persistGuestbookNick(saved);
+  }
+  els.gbNick.value = saved.slice(0, 16);
+}
 
 const state = {
   sessions: [],
@@ -46,6 +104,7 @@ const els = {
   btnToggleGbForm: document.getElementById("btnToggleGbForm"),
   gbForm: document.getElementById("gbForm"),
   gbNick: document.getElementById("gbNick"),
+  btnRandNick: document.getElementById("btnRandNick"),
   gbMood: document.getElementById("gbMood"),
   gbContent: document.getElementById("gbContent"),
   btnGbSubmit: document.getElementById("btnGbSubmit"),
@@ -558,7 +617,11 @@ async function loadGuestbook() {
 
 async function submitGuestbook(e) {
   e.preventDefault();
-  const nickname = els.gbNick.value.trim() || "拨号过客";
+  let nickname = els.gbNick.value.trim().slice(0, 16);
+  if (!nickname) {
+    nickname = generateRetro1999Nick();
+    els.gbNick.value = nickname;
+  }
   const mood = els.gbMood.value;
   const content = els.gbContent.value.trim();
   if (!content) return;
@@ -572,6 +635,13 @@ async function submitGuestbook(e) {
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
+      if (typeof data.nickname === "string" && data.nickname.trim()) {
+        const finalNick = data.nickname.trim().slice(0, 16);
+        els.gbNick.value = finalNick;
+        persistGuestbookNick(finalNick);
+      } else {
+        persistGuestbookNick(nickname);
+      }
       renderGuestbookEntries(data.entries || []);
       els.gbContent.value = "";
       els.gbForm.hidden = true;
@@ -686,6 +756,24 @@ function bindEvents() {
     if (!els.gbForm.hidden) els.gbContent.focus();
   });
 
+  if (els.btnRandNick) {
+    els.btnRandNick.addEventListener("click", () => {
+      const nextNick = generateRetro1999Nick(els.gbNick.value.trim());
+      els.gbNick.value = nextNick;
+      persistGuestbookNick(nextNick);
+    });
+  }
+
+  const saveTypedNick = () => {
+    const typed = els.gbNick.value.trim().slice(0, 16);
+    if (typed) {
+      els.gbNick.value = typed;
+      persistGuestbookNick(typed);
+    }
+  };
+  els.gbNick.addEventListener("change", saveTypedNick);
+  els.gbNick.addEventListener("blur", saveTypedNick);
+
   els.gbForm.addEventListener("submit", submitGuestbook);
 
   // Nostalgic 1999 IE5 / WebRing interactions
@@ -715,6 +803,7 @@ async function init() {
   startY2kClock();
   initSnow();
   loadSessions();
+  initGuestbookNick();
   bindEvents();
   const loadedShared = await tryLoadSharedFromPath();
   if (!loadedShared) {

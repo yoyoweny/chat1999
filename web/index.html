@@ -151,7 +151,10 @@
         </div>
 
         <form class="gb-form" id="gbForm" hidden>
-          <input type="text" id="gbNick" class="bevel-field gb-input-nick" placeholder="您的网名" maxlength="16" value="拨号过客" />
+          <div class="gb-nick-wrap">
+            <input type="text" id="gbNick" class="bevel-field gb-input-nick" placeholder="您的网名" maxlength="16" />
+            <button type="button" class="btn-retro btn-xs gb-btn-dice" id="btnRandNick" title="随机换一个 1999 年代感网名" aria-label="随机换网名">🎲</button>
+          </div>
           <select id="gbMood" class="bevel-field gb-select-mood" aria-label="表情符号">
             <option value=":-)">:-) 微笑</option>
             <option value="^_^">^_^ 开心</option>

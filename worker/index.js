@@ -608,6 +608,81 @@ function containsSpamUrl(str) {
   return /(?:https?:\/\/|www\.|[a-z0-9-]+\.(?:com|cn|net|org|xyz|top|vip|cc|io)\b)/i.test(str);
 }
 
+const GB_NICK_PREFIXES = [
+  "蓝天", "轻风", "星夜", "追风", "沧海", "午夜", "绿茶", "海风", "晨露", "云端",
+  "微风", "青鸟", "白桦", "流星", "夜航", "晴空", "听雨", "踏雪", "枫叶", "雪夜"
+];
+const GB_NICK_SUFFIXES = [
+  "过客", "少年", "行者", "书生", "网虫", "旅人", "夜猫", "小猫", "浪子",
+  "听客", "归人", "飞鱼", "清风", "漫步", "水手", "星光", "寻梦", "知音"
+];
+const GB_NICK_SPECIALS = [
+  "56K小猫", "千禧夜行者", "163拨号客", "水木微风", "榕树下听风", "奔腾III客",
+  "绿屏终端", "午夜电台客", "磁带里的风", "零点跨年人", "世纪末旅人", "寻呼机99",
+  "软盘里的诗", "宿舍熄灯后", "蓝屏见证者", "跨世纪飞鸿"
+];
+const GB_SEED_NICKS = new Set(["追风少年_99", "水木过客"]);
+
+function generateRetro1999Nick() {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  for (let i = 0; i < 10; i++) {
+    let nick = "";
+    if (Math.random() < 0.25) {
+      nick = pick(GB_NICK_SPECIALS);
+    } else {
+      nick = pick(GB_NICK_PREFIXES) + pick(GB_NICK_SUFFIXES);
+      if (Math.random() < 0.25 && nick.length <= 13) {
+        nick += "_99";
+      }
+    }
+    if (!GB_SEED_NICKS.has(nick)) return nick;
+  }
+  return "微风旅人_99";
+}
+
+function escapeSqlLike(str) {
+  return String(str).replace(/[\\%_]/g, "\\$&");
+}
+
+async function resolveUniqueGuestbookNickname(env, rawNick) {
+  const cleaned = String(rawNick || "")
+    .replace(/[\r\n<>]/g, "")
+    .trim()
+    .slice(0, 16);
+  const baseNick = cleaned || generateRetro1999Nick();
+
+  if (!env.DB) return baseNick;
+
+  const likePrefix = baseNick.length >= 13 ? baseNick.slice(0, 12) : baseNick;
+  const { results } = await env.DB.prepare(
+    `SELECT nickname FROM guestbook
+     WHERE lower(nickname) = lower(?) OR lower(nickname) LIKE lower(?) ESCAPE '\\'
+     LIMIT 300`
+  )
+    .bind(baseNick, `${escapeSqlLike(likePrefix)}%`)
+    .all();
+
+  const existingLower = new Set(
+    (results || []).map((r) => String(r?.nickname || "").toLowerCase())
+  );
+
+  if (!existingLower.has(baseNick.toLowerCase())) {
+    return baseNick;
+  }
+
+  for (let n = 2; n <= 999; n++) {
+    const suffix = /\d$/.test(baseNick) ? `_${n}` : String(n);
+    const candidate = baseNick.slice(0, 16 - suffix.length) + suffix;
+    if (!existingLower.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+
+  const rand = String(100 + Math.floor(Math.random() * 900));
+  const fallbackSuffix = /\d$/.test(baseNick) ? `_${rand}` : rand;
+  return baseNick.slice(0, 16 - fallbackSuffix.length) + fallbackSuffix;
+}
+
 async function handleGuestbook(request, env, ctx) {
   if (!env.DB) return jsonResponse({ entries: [] });
 
@@ -639,11 +714,10 @@ async function handleGuestbook(request, env, ctx) {
   }
 
   const body = await readSafeJson(request);
-  const nickname =
-    String(body.nickname || "拨号过客")
-      .replace(/[\r\n<>]/g, "")
-      .trim()
-      .slice(0, 16) || "拨号过客";
+  const rawCandidate = String(body.nickname || "")
+    .replace(/[\r\n<>]/g, "")
+    .trim()
+    .slice(0, 16);
   const rawMood = String(body.mood || ":-)").trim();
   const mood = ALLOWED_MOODS.has(rawMood) ? rawMood : ":-)";
   const content = String(body.content || "")
@@ -654,9 +728,11 @@ async function handleGuestbook(request, env, ctx) {
   if (!content) {
     return jsonResponse({ error: "留言内容不能为空" }, 400);
   }
-  if (containsSpamUrl(content) || containsSpamUrl(nickname)) {
+  if (containsSpamUrl(content) || containsSpamUrl(rawCandidate)) {
     return jsonResponse({ error: "留言簿暂不允许张贴网址广告" }, 400);
   }
+
+  const nickname = await resolveUniqueGuestbookNickname(env, rawCandidate);
 
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, "0");
@@ -674,7 +750,7 @@ async function handleGuestbook(request, env, ctx) {
   const { results } = await env.DB.prepare(
     `SELECT id, nickname, mood, content, time_1999 FROM guestbook ORDER BY id DESC LIMIT 15`
   ).all();
-  return jsonResponse({ ok: true, entries: results || [] });
+  return jsonResponse({ ok: true, nickname, entries: results || [] });
 }
 
 export default {
