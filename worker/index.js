@@ -20,11 +20,9 @@ const MAX_HISTORY_CHARS = 8000;
 const ALLOWED_MOODS = new Set([":-)", "^_^", "*_~", ":-O", "T_T"]);
 const DEFAULT_BAILIAN_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 const DEFAULT_BAILIAN_POLISH_MODELS = [
-  "qwen3.8-27b",
-  "qwen3.8-flash",
   "qwen4-35b-a3b",
-  "qwen3.8-max",
-  "qwen3.7-flash"
+  "deepseek-v4.1-flash-1214",
+  "deepseek-v4.1-flash-1017"
 ];
 const DEFAULT_DEEPSEEK_BASE = "https://api.deepseek.com";
 const DEFAULT_DEEPSEEK_MODEL = "deepseek-chat";
