@@ -5,3 +5,9 @@
 
 RELIC_API_BASE=<YOUR_OPENAI_COMPATIBLE_RELIC_V1_ENDPOINT>
 RELIC_API_KEY=<YOUR_RELIC_API_KEY>
+
+# Optional: Multi-tier Chinese era-voice polishing (falls back to Cloudflare Workers AI -> raw Relic)
+#   npx wrangler secret put POLISH_BAILIAN_API_KEY
+#   npx wrangler secret put POLISH_DEEPSEEK_API_KEY
+# POLISH_BAILIAN_API_KEY=<YOUR_ALIYUN_BAILIAN_API_KEY>
+# POLISH_DEEPSEEK_API_KEY=<YOUR_DEEPSEEK_API_KEY>

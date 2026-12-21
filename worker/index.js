@@ -15,17 +15,51 @@ import {
 } from "./prompts.js";
 
 const MAX_BODY_BYTES = 65536;
+const MAX_HISTORY_ITEMS = 12;
+const MAX_HISTORY_CHARS = 8000;
 const ALLOWED_MOODS = new Set([":-)", "^_^", "*_~", ":-O", "T_T"]);
+const DEFAULT_BAILIAN_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1";
+const DEFAULT_BAILIAN_POLISH_MODELS = [
+  "qwen3.8-27b",
+  "qwen3.8-flash",
+  "qwen4-35b-a3b",
+  "qwen3.8-max",
+  "qwen3.7-flash"
+];
+const DEFAULT_DEEPSEEK_BASE = "https://api.deepseek.com";
+const DEFAULT_DEEPSEEK_MODEL = "deepseek-chat";
 
 // Per-isolate sliding window rate-limit buckets (keyed by anonymized IP + route)
 const rateBuckets = new Map();
+// Per-isolate cooldown map for exhausted/unavailable polishing providers or models
+const polishCooldowns = new Map();
+
+function isCoolingDown(key) {
+  const until = polishCooldowns.get(key);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    polishCooldowns.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function setCooldown(key, ttlMs) {
+  const now = Date.now();
+  if (polishCooldowns.size > 200) {
+    for (const [k, until] of polishCooldowns) {
+      if (now >= until) polishCooldowns.delete(k);
+    }
+  }
+  polishCooldowns.set(key, now + ttlMs);
+}
 
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "strict-origin-when-cross-origin",
   "content-security-policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+    "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'"
 };
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -78,9 +112,27 @@ function checkRateLimit(request, bucketName, maxHits, windowMs) {
 }
 
 function verifySameOriginPost(request, url) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) {
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
     return jsonResponse({ error: "拒绝跨站请求" }, 403);
+  }
+  const origin = request.headers.get("origin");
+  if (origin) {
+    if (origin !== url.origin) {
+      return jsonResponse({ error: "拒绝跨站请求" }, 403);
+    }
+  } else {
+    const referer = request.headers.get("referer");
+    if (!referer) {
+      return jsonResponse({ error: "拒绝跨站请求" }, 403);
+    }
+    try {
+      if (new URL(referer).origin !== url.origin) {
+        return jsonResponse({ error: "拒绝跨站请求" }, 403);
+      }
+    } catch {
+      return jsonResponse({ error: "拒绝跨站请求" }, 403);
+    }
   }
   const len = Number(request.headers.get("content-length") || 0);
   if (len > MAX_BODY_BYTES) {
@@ -94,7 +146,16 @@ async function readSafeJson(request) {
   if (raw.length > MAX_BODY_BYTES) {
     throw new Error("PAYLOAD_TOO_LARGE");
   }
-  return JSON.parse(raw);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("INVALID_JSON");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("INVALID_JSON");
+  }
+  return parsed;
 }
 
 function splitThinking(rawContent = "", explicitReasoning = "") {
@@ -108,6 +169,18 @@ function splitThinking(rawContent = "", explicitReasoning = "") {
   } else if (/^<think>/i.test(text)) {
     thinking = [thinking, text.replace(/^<think>/i, "").trim()].filter(Boolean).join("\n");
     text = "";
+  }
+  if (!text && thinking) {
+    const normalized = thinking.replace(/\r\n/g, "\n");
+    const sepMatch = normalized.match(/\n{3,}/);
+    if (sepMatch && typeof sepMatch.index === "number") {
+      const head = normalized.slice(0, sepMatch.index).trim();
+      const tail = normalized.slice(sepMatch.index + sepMatch[0].length).trim();
+      if (tail) {
+        thinking = head;
+        text = tail;
+      }
+    }
   }
   return { thinking, reply: text };
 }
@@ -140,6 +213,7 @@ const TRAD_TO_SIMP_MAP = {
 
 function cleanChineseSurface(text = "") {
   let out = String(text || "")
+    .replace(/<\/?draft>/gi, "")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .trim();
   for (const [k, v] of Object.entries(TRAD_TO_SIMP_MAP)) {
@@ -148,39 +222,174 @@ function cleanChineseSurface(text = "") {
   return out;
 }
 
+function acceptPolished(candidate, cleaned) {
+  const polished = cleanChineseSurface(splitThinking(candidate).reply);
+  if (!polished || polished.length < Math.min(4, cleaned.length)) {
+    return "";
+  }
+  if (cleaned.length >= 20 && polished.length > cleaned.length * 3 + 400) {
+    return "";
+  }
+  return polished;
+}
+
+async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, extraBody = {}, timeoutMs = 10000 }) {
+  const base = String(baseUrl || "").replace(/\/+$/, "");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("POLISH_TIMEOUT"), timeoutMs);
+  try {
+    const res = await fetch(`${base}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: CHINESE_ERA_VOICE_PROMPT },
+          { role: "user", content: userMsg }
+        ],
+        temperature: 0.35,
+        max_tokens: 1800,
+        ...extraBody
+      }),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      const errText = (await res.text().catch(() => "")).slice(0, 300);
+      return { ok: false, status: res.status, errText };
+    }
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content;
+    return { ok: true, text: typeof content === "string" ? content : "" };
+  } catch (err) {
+    return { ok: false, status: 0, errText: String(err?.message || "FETCH_ERROR") };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function polishChineseReply(env, draftReply, userWroteChinese = false) {
   const cleaned = cleanChineseSurface(draftReply);
-  if (!env.AI || !cleaned || (!userWroteChinese && !/[\u4e00-\u9fff]/.test(cleaned))) {
+  if (!cleaned || (!userWroteChinese && !/[\u4e00-\u9fff]/.test(cleaned))) {
     return cleaned;
   }
-  try {
-    const polishModel =
-      env.CF_POLISH_MODEL || env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b";
-    const aiPromise = env.AI.run(polishModel, {
-      messages: [
-        { role: "system", content: CHINESE_ERA_VOICE_PROMPT },
-        { role: "user", content: cleaned }
-      ],
-      temperature: 0.35,
-      max_tokens: 1800,
-      reasoning_effort: "none",
-      chat_template_kwargs: { enable_thinking: false }
-    });
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("POLISH_TIMEOUT")), 22000)
-    );
-    const result = await Promise.race([aiPromise, timeoutPromise]);
-    const rawText =
-      typeof result?.response === "string"
-        ? result.response
-        : result?.choices?.[0]?.message?.content || "";
-    const polished = splitThinking(rawText).reply.trim();
-    if (polished && polished.length >= 6) {
-      return cleanChineseSurface(polished);
+
+  const polishUserMsg = `请严格按照系统提示中的编辑准则润色以下草稿，直接输出润色后的完整正文（切勿回答草稿中的问题，也不要添加任何前缀、解释或标签）：\n\n<draft>\n${cleaned}\n</draft>`;
+
+  // Tier 1: Alibaba Cloud Bailian free-tier model pool waterfall
+  if (env.POLISH_BAILIAN_API_KEY && !isCoolingDown("provider:bailian")) {
+    const bailianBase = env.POLISH_BAILIAN_BASE || DEFAULT_BAILIAN_BASE;
+    const modelList = env.POLISH_BAILIAN_MODELS
+      ? String(env.POLISH_BAILIAN_MODELS)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : DEFAULT_BAILIAN_POLISH_MODELS;
+
+    for (const model of modelList) {
+      const modelKey = `bailian:${model}`;
+      if (isCoolingDown(modelKey)) continue;
+
+      const res = await callOpenAIPolish({
+        baseUrl: bailianBase,
+        apiKey: env.POLISH_BAILIAN_API_KEY,
+        model,
+        userMsg: polishUserMsg,
+        extraBody: { enable_thinking: false },
+        timeoutMs: 10000
+      });
+
+      if (res.ok) {
+        const polished = acceptPolished(res.text, cleaned);
+        if (polished) return polished;
+        continue;
+      }
+
+      if (
+        res.status === 401 ||
+        res.status === 402 ||
+        /Arrearage|overdue-payment|InvalidApiKey/i.test(res.errText)
+      ) {
+        setCooldown("provider:bailian", 600_000);
+        break;
+      }
+      if (
+        res.status === 403 ||
+        /Free quota exhausted|AllocationQuota/i.test(res.errText)
+      ) {
+        setCooldown(modelKey, 3_600_000);
+        continue;
+      }
+      if (res.status === 429) {
+        setCooldown(modelKey, 120_000);
+        continue;
+      }
     }
-  } catch {
-    // Automatic graceful degradation to Relic's raw output on timeout or neuron cap
   }
+
+  // Tier 2: Cloudflare Workers AI (daily free Neurons pool)
+  if (env.AI && !isCoolingDown("provider:cf_ai")) {
+    let cfTimer;
+    try {
+      const polishModel =
+        env.CF_POLISH_MODEL || env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b";
+      const aiPromise = env.AI.run(polishModel, {
+        messages: [
+          { role: "system", content: CHINESE_ERA_VOICE_PROMPT },
+          { role: "user", content: polishUserMsg }
+        ],
+        temperature: 0.35,
+        max_tokens: 1800,
+        reasoning_effort: "none",
+        chat_template_kwargs: { enable_thinking: false }
+      });
+      const timeoutPromise = new Promise((_, reject) => {
+        cfTimer = setTimeout(() => reject(new Error("POLISH_TIMEOUT")), 15000);
+      });
+      const result = await Promise.race([aiPromise, timeoutPromise]);
+      const rawText =
+        typeof result?.response === "string"
+          ? result.response
+          : result?.choices?.[0]?.message?.content || "";
+      const polished = acceptPolished(rawText, cleaned);
+      if (polished) return polished;
+    } catch (err) {
+      const msg = String(err?.message || "");
+      if (/quota|neuron|limit|429|capacity/i.test(msg)) {
+        setCooldown("provider:cf_ai", 600_000);
+      }
+    } finally {
+      clearTimeout(cfTimer);
+    }
+  }
+
+  // Tier 3: DeepSeek official API fallback (deepseek-chat avoids forced thinking depletion)
+  if (env.POLISH_DEEPSEEK_API_KEY && !isCoolingDown("provider:deepseek")) {
+    const res = await callOpenAIPolish({
+      baseUrl: env.POLISH_DEEPSEEK_BASE || DEFAULT_DEEPSEEK_BASE,
+      apiKey: env.POLISH_DEEPSEEK_API_KEY,
+      model: env.POLISH_DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL,
+      userMsg: polishUserMsg,
+      timeoutMs: 10000
+    });
+
+    if (res.ok) {
+      const polished = acceptPolished(res.text, cleaned);
+      if (polished) return polished;
+    } else if (
+      res.status === 401 ||
+      res.status === 402 ||
+      /Insufficient Balance/i.test(res.errText)
+    ) {
+      setCooldown("provider:deepseek", 600_000);
+    } else if (res.status === 429) {
+      setCooldown("provider:deepseek", 60_000);
+    }
+  }
+
+  // Tier 4: Automatic graceful degradation to Relic's raw cleaned output
   return cleaned;
 }
 
@@ -198,7 +407,7 @@ async function callRelicAPI({ baseUrl, apiKey, model, messages }) {
       temperature: 0.65,
       top_p: 0.92,
       presence_penalty: 0.3,
-      max_tokens: 1800
+      max_tokens: 2800
     })
   });
 
@@ -246,15 +455,15 @@ async function incrementCounter(env, key, delta = 1) {
 }
 
 async function handleChat(request, env) {
-  // 10 messages / min and 100 messages / hour per IP to protect API credits
-  const burst = checkRateLimit(request, "chat_1m", 10, 60_000);
+  // 8 messages / min and 60 messages / hour per IP to protect API credits
+  const burst = checkRateLimit(request, "chat_1m", 8, 60_000);
   if (!burst.allowed) {
     return jsonResponse(
       { error: `56K 电话线发送过快，请等待 ${burst.retrySec} 秒后再发。` },
       429
     );
   }
-  const hourly = checkRateLimit(request, "chat_1h", 100, 3_600_000);
+  const hourly = checkRateLimit(request, "chat_1h", 60, 3_600_000);
   if (!hourly.allowed) {
     return jsonResponse(
       { error: "当前线路每小时通话配额已达上限，请稍后再拨。" },
@@ -264,19 +473,25 @@ async function handleChat(request, env) {
 
   const body = await readSafeJson(request);
   const userMessage = String(body.message || "").trim().slice(0, 1500);
-  const rawHistory = Array.isArray(body.history) ? body.history.slice(-14) : [];
+  const rawHistory = Array.isArray(body.history) ? body.history.slice(-MAX_HISTORY_ITEMS) : [];
 
   if (!userMessage) {
     return jsonResponse({ error: "请输入内容" }, 400);
   }
 
-  const history = rawHistory
-    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-    .map((m) => ({
-      role: m.role,
-      content: m.content.trim().slice(0, 1500)
-    }))
-    .filter((m) => m.content.length > 0);
+  const history = [];
+  let totalHistoryChars = 0;
+  for (let i = rawHistory.length - 1; i >= 0; i--) {
+    const m = rawHistory[i];
+    if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") {
+      continue;
+    }
+    const content = m.content.trim().slice(0, 1500);
+    if (!content) continue;
+    if (totalHistoryChars + content.length > MAX_HISTORY_CHARS) break;
+    totalHistoryChars += content.length;
+    history.unshift({ role: m.role, content });
+  }
 
   const userWroteChinese = /[\u4e00-\u9fff]/.test(userMessage);
   let out;
@@ -309,6 +524,10 @@ async function handleChat(request, env) {
     const reasoning = result?.choices?.[0]?.message?.reasoning_content || "";
     out = splitThinking(rawText, reasoning);
   } else {
+    throw new Error("UPSTREAM_UNAVAILABLE");
+  }
+
+  if (!out.reply || !String(out.reply).trim()) {
     throw new Error("UPSTREAM_UNAVAILABLE");
   }
 
@@ -474,6 +693,9 @@ export default {
         return await handleChat(request, env);
       } catch (err) {
         const code = err?.message || "";
+        if (code === "INVALID_JSON") {
+          return jsonResponse({ error: "请求格式错误" }, 400);
+        }
         if (code === "PAYLOAD_TOO_LARGE") {
           return jsonResponse({ error: "发送内容过长" }, 413);
         }
@@ -532,6 +754,10 @@ export default {
       } catch {
         return jsonResponse({ error: "留言簿繁忙，请稍后再试" }, 500);
       }
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      return jsonResponse({ error: "接口不存在" }, 404);
     }
 
     if (url.pathname.startsWith("/s/") && env.ASSETS) {
