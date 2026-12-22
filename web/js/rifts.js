@@ -139,11 +139,30 @@ const RIFT05_REFLECT_LINES = [
   "如果心里还有一块舍不得离开的旧时光，在这里多坐一会儿也没关系的。"
 ];
 
-const FINALE_LETTER_PARAS = [
-  "跨过零点了。什么都没有坏。",
-  "电话挂断得太急，我一直没来得及问清你的名字。",
-  "不过没关系——既然你已经替我走到了二十七年后，那就带着今晚这阵雪，继续往前走吧。",
-  "新年快乐，二十七年后的你。"
+const RIFT03_DISPLAY_NAMES = {
+  oicq: "OICQ 99b",
+  "榕树下文学": "榕树下",
+  "碧海银沙聊天室": "碧海银沙",
+  "四通利方论坛": "四通利方",
+  "水木清华 BBS": "水木清华",
+  "华军软件园": "华军软件园",
+  "新浪网": "新浪网",
+  "搜狐分类目录": "搜狐",
+  "网易个人主页": "网易",
+  "高能软件站": "嬴政天下"
+};
+
+const MIDNIGHT_INVITE_TEXT = [
+  "刚才听见唱片架里不知哪来的歌，看到你翻过的旧网址，好像还隐约收到了从很远的时间之外捎来的信。",
+  "我这边的钟，已经停在零点前最后五秒了。",
+  "你愿意陪我一起跨过去吗？"
+].join("\n");
+
+const DAWN_EPILOGUE_PARAS = [
+  "刚才电话线断得太急，最后半句话没来得及说完。",
+  "如果二十七年后的你们偶尔觉得累了，不必替我们感到遗憾，也别总责怪自己走得慢。",
+  "我这边窗外的雪还在下，街上的灯都亮着，大家都在高高兴兴地等新年。既然你们已经替我们走到了二〇二六年，那就带着今晚这份盼头，继续往前走吧。",
+  "零点已经过了，新世纪开始了。愿你平安顺心，明天会是好天气。"
 ];
 
 function loadProgress() {
@@ -154,6 +173,9 @@ function loadProgress() {
       const list = Array.isArray(parsed?.unlocked)
         ? parsed.unlocked.filter((n) => Number.isInteger(n) && n >= 1 && n <= 5)
         : [];
+      const whispers = Array.isArray(parsed?.whispersSent)
+        ? parsed.whispersSent.filter((n) => Number.isInteger(n) && n >= 1 && n <= 5)
+        : [];
       const localMails = Array.isArray(parsed?.localMails)
         ? parsed.localMails
             .filter((m) => m && typeof m === "object" && typeof m.id === "string" && typeof m.body === "string")
@@ -163,8 +185,15 @@ function loadProgress() {
         parsed?.userLastLetter && typeof parsed.userLastLetter.text === "string"
           ? parsed.userLastLetter
           : null;
+      const crossingNo =
+        Number.isInteger(parsed?.crossingNo) && parsed.crossingNo > 0
+          ? parsed.crossingNo
+          : null;
       return {
         unlocked: new Set(list),
+        whispersSent: new Set(whispers),
+        inviteShown: Boolean(parsed?.inviteShown),
+        crossingNo,
         year2000: Boolean(parsed?.year2000),
         jayMemo: Boolean(parsed?.jayMemo),
         userLastLetter,
@@ -176,6 +205,9 @@ function loadProgress() {
   }
   return {
     unlocked: new Set(),
+    whispersSent: new Set(),
+    inviteShown: false,
+    crossingNo: null,
     year2000: false,
     jayMemo: false,
     userLastLetter: null,
@@ -189,6 +221,9 @@ function saveProgress(prog) {
       STORAGE_KEY,
       JSON.stringify({
         unlocked: Array.from(prog.unlocked).sort((a, b) => a - b),
+        whispersSent: Array.from(prog.whispersSent).sort((a, b) => a - b),
+        inviteShown: Boolean(prog.inviteShown),
+        crossingNo: prog.crossingNo,
         year2000: prog.year2000,
         jayMemo: prog.jayMemo,
         userLastLetter: prog.userLastLetter,
@@ -236,7 +271,7 @@ function installClosedByLightDismissFallback() {
   }
 }
 
-export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCtrl, onGuestbookRefresh } = {}) {
+export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCtrl, dawnCtrl, chatCtrl, onGuestbookRefresh } = {}) {
   const progress = loadProgress();
   const els = {
     gregorianDate: document.getElementById("gregorianDate"),
@@ -325,20 +360,20 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     ringNoteX: document.getElementById("btnWebringNoteX"),
     ringNoteOk: document.getElementById("btnWebringNoteOk"),
 
-    // Finale
-    finaleDialog: document.getElementById("finaleDialog"),
-    finaleAct1: document.getElementById("finaleAct1"),
-    finaleHr: document.getElementById("finaleHr"),
-    finaleAct2: document.getElementById("finaleAct2"),
-    finaleActions: document.getElementById("finaleActions"),
-    finaleStay2000: document.getElementById("btnFinaleStay2000"),
-    finaleReset1999: document.getElementById("btnFinaleReset1999")
+    // V4 Stage A: Fullscreen 5s Countdown & Dawn Curtain
+    midnightCurtain: document.getElementById("midnightCurtain"),
+    midnightDawnGlow: document.getElementById("midnightDawnGlow"),
+    midnightCaption: document.getElementById("midnightCaption"),
+    midnightLed: document.getElementById("midnightLed"),
+    midnightSub: document.getElementById("midnightSub")
   };
 
-  let pendingFinale = false;
-  let pendingFinaleTimer = 0;
-  let finaleDelayMs = 600;
+  let pendingWhisper = null;
+  let pendingInvite = false;
+  let inviteHoldActive = false;
+  let pendingPostTimer = 0;
   let finaleActive = false;
+  let lastRift03SiteKey = "榕树下文学";
   let sysPropsTimers = [];
   let sysPropsOpenCall = false;
   let r1Timers = [];
@@ -377,9 +412,9 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   }
 
   function cancelPendingFinaleTimer() {
-    if (pendingFinaleTimer) {
-      clearTimeout(pendingFinaleTimer);
-      pendingFinaleTimer = 0;
+    if (pendingPostTimer) {
+      clearTimeout(pendingPostTimer);
+      pendingPostTimer = 0;
     }
   }
 
@@ -461,39 +496,104 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       if (els.gregorianDate) els.gregorianDate.textContent = GREG_2000;
       if (els.lunarDateTrigger) els.lunarDateTrigger.textContent = LUNAR_2000;
       clockCtrl?.setYear2000?.(true);
+      dawnCtrl?.setDawnTheme?.(true);
     } else {
       if (els.gregorianDate) els.gregorianDate.textContent = GREG_1999;
       if (els.lunarDateTrigger) els.lunarDateTrigger.textContent = LUNAR_1999;
       clockCtrl?.setYear2000?.(false);
+      dawnCtrl?.setDawnTheme?.(false);
     }
     renderJayMemoHint();
+    chatCtrl?.refreshChatButtons?.();
     if (refreshGb) onGuestbookRefresh?.();
   }
 
-  function unlockMark(num, customFinaleDelayMs = 600) {
+  function getWhisperText(markNum) {
+    switch (markNum) {
+      case 1:
+        return "刚刚线路忽然轻轻响了一下，好像有人从很远的地方打来过电话。可我翻遍本地记录，却找不到对方的名字……你刚才听见了吗？";
+      case 2:
+        return "我把“周杰伦”这个名字认真抄进备忘录了。要是明年收音机里真的播到他的歌，我一定会记得，是今晚的一位朋友提前告诉我的。";
+      case 3: {
+        const name = RIFT03_DISPLAY_NAMES[lastRift03SiteKey] || "旧网页";
+        return `刚才好像看到你在翻「${name}」。外面雪下得大了些，拨号线路不太稳——你从前也常去那里逛吗？`;
+      }
+      case 4:
+        return progress.userLastLetter?.text
+          ? "邮箱的小图标刚才轻轻亮了一下，又暗下去了。是不是你往今晚寄出了一封信，现在还在路上？"
+          : "邮箱的小图标刚才轻轻亮了一下，好像有几封很远的来信停在队列里，一时还送不过来。";
+      case 5:
+        return "今晚的访客好像格外多，大家从不同的地方赶过来陪我等新年。要是夜深了，你就在这里多坐一会儿吧，我不关机。";
+      default:
+        return "";
+    }
+  }
+
+  function unlockMark(num, customDelayMs = 450) {
     const alreadyHadAll = progress.unlocked.size >= 5;
     if (!progress.unlocked.has(num)) {
       progress.unlocked.add(num);
       saveProgress(progress);
       renderDots();
     }
-    if (!alreadyHadAll && progress.unlocked.size >= 5) {
-      pendingFinale = true;
-      finaleDelayMs = customFinaleDelayMs;
+    if (!progress.whispersSent.has(num)) {
+      pendingWhisper = { mark: num, delayMs: customDelayMs };
+    }
+    if ((!alreadyHadAll || !progress.inviteShown) && progress.unlocked.size >= 5) {
+      pendingInvite = true;
     }
   }
 
-  function maybeRunPendingFinale() {
-    if (!pendingFinale || isUiBusy()) return;
+  function scheduleMidnightInvite() {
     cancelPendingFinaleTimer();
-    const wait = finaleDelayMs;
-    pendingFinaleTimer = setTimeout(() => {
-      pendingFinaleTimer = 0;
-      if (!pendingFinale || isUiBusy()) return;
-      pendingFinale = false;
-      finaleDelayMs = 600;
-      playFinale();
-    }, wait);
+    pendingPostTimer = setTimeout(() => {
+      pendingPostTimer = 0;
+      if (isUiBusy()) return;
+      pendingInvite = false;
+      progress.inviteShown = true;
+      saveProgress(progress);
+      chatCtrl?.scrollToInviteOrChat?.();
+      inviteHoldActive = true;
+      clockCtrl?.setOverride?.("00:00:05", "千禧年倒计时", "clock-amber-hold");
+      chatCtrl?.appendLocalChatNote?.(MIDNIGHT_INVITE_TEXT, {
+        kind: "rift-invite",
+        charMs: 36,
+        withChime: true
+      });
+    }, 680);
+  }
+
+  function maybeRunPendingFinale() {
+    if ((!pendingWhisper && !pendingInvite) || isUiBusy()) return;
+    cancelPendingFinaleTimer();
+    const delay = pendingWhisper ? pendingWhisper.delayMs : 550;
+    pendingPostTimer = setTimeout(() => {
+      pendingPostTimer = 0;
+      if (isUiBusy()) return;
+      if (pendingWhisper) {
+        const w = pendingWhisper;
+        pendingWhisper = null;
+        if (!progress.whispersSent.has(w.mark)) {
+          progress.whispersSent.add(w.mark);
+          saveProgress(progress);
+          const text = getWhisperText(w.mark);
+          if (text && chatCtrl?.appendLocalChatNote) {
+            chatCtrl.appendLocalChatNote(text, {
+              kind: "rift-whisper",
+              charMs: 34,
+              withChime: true,
+              onDone: () => {
+                if (pendingInvite) scheduleMidnightInvite();
+              }
+            });
+            return;
+          }
+        }
+      }
+      if (pendingInvite) {
+        scheduleMidnightInvite();
+      }
+    }, delay);
   }
 
   function bindTripleClick(el, callback) {
@@ -516,10 +616,10 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     clearTimeout(clockBlinkTimer);
     const nextTick = (delay) => {
       clockBlinkTimer = setTimeout(() => {
-        if (!isUiBusy() && !progress.year2000 && !r5WhisperActive) {
+        if (!isUiBusy() && !progress.year2000 && !r5WhisperActive && !inviteHoldActive) {
           clockCtrl?.setOverride?.("2026-12-22", null, "clock-warm-blink");
           setTimeout(() => {
-            if (!r1Running && !finaleActive && !r5WhisperActive) clockCtrl?.clearOverride?.();
+            if (!r1Running && !finaleActive && !r5WhisperActive && !inviteHoldActive) clockCtrl?.clearOverride?.();
           }, 220);
         }
         nextTick(35000 + Math.random() * 15000);
@@ -920,7 +1020,8 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     if (isUiBusy() || !els.r3Dialog) return;
     cancelPendingFinaleTimer();
     clearTimerList(r3Timers);
-    const info = RIFT03_SITES[siteKey] || RIFT03_SITES["榕树下文学"];
+    lastRift03SiteKey = RIFT03_SITES[siteKey] ? siteKey : "榕树下文学";
+    const info = RIFT03_SITES[lastRift03SiteKey];
     if (siteKey === "oicq") {
       winamp?.playOicqBeep?.();
     } else {
@@ -1172,7 +1273,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       clockCtrl?.setOverride?.("晚安，2026 年的朋友。", null, "clock-whisper");
       r5WhisperTimer = setTimeout(() => {
         r5WhisperActive = false;
-        if (!finaleActive) clockCtrl?.clearOverride?.();
+        if (!finaleActive && !inviteHoldActive) clockCtrl?.clearOverride?.();
       }, 2000);
       unlockMark(5, 2200);
     } else {
@@ -1237,121 +1338,279 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     }
   }, 2000);
 
-  /* ---- Finale: 《跨过零点的回信》 (Wall clock ticks + Midnight chime + Paced letter) ---- */
-  function playFinale() {
-    if (finaleActive || !els.finaleDialog || !els.finaleAct1 || !els.finaleAct2) return;
-    finaleActive = true;
+  /* ---- V4 Finale: 5s Fullscreen Countdown → Dawn Skin → In-Chat Letter & Receipt ---- */
+  function fetchCrossingNumber() {
+    if (progress.crossingNo && progress.crossingNo > 0) {
+      return Promise.resolve(progress.crossingNo);
+    }
+    const fallbackNo = () => Math.max(1, ((visitorCtrl?.getCount?.() || 42) % 899) + 1);
+    return fetch("/api/crossing", {
+      method: "POST",
+      headers: { "content-type": "application/json" }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const num = Number(data?.crossingNo);
+        if (Number.isInteger(num) && num > 0) {
+          progress.crossingNo = num;
+          saveProgress(progress);
+          return num;
+        }
+        return fallbackNo();
+      })
+      .catch(() => fallbackNo());
+  }
+
+  function exportReceiptPng(meta = {}) {
+    const crossingNo = Math.max(1, Number(meta?.crossingNo || progress.crossingNo || 1));
+    const padded = String(crossingNo).padStart(5, "0");
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 960;
+      canvas.height = 580;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return false;
+
+      // Aged paper background
+      ctx.fillStyle = "#f8f1dc";
+      ctx.fillRect(0, 0, 960, 580);
+
+      // Subtle ruled paper lines
+      ctx.strokeStyle = "rgba(154, 132, 92, 0.14)";
+      ctx.lineWidth = 1;
+      for (let y = 42; y < 560; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(40, y);
+        ctx.lineTo(920, y);
+        ctx.stroke();
+      }
+
+      // Vintage perforation dots along top & bottom edges
+      ctx.fillStyle = "#d9cca9";
+      for (let x = 52; x <= 908; x += 28) {
+        ctx.beginPath();
+        ctx.arc(x, 18, 3.5, 0, Math.PI * 2);
+        ctx.arc(x, 562, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Double frame
+      ctx.strokeStyle = "#9e885f";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(36, 36, 888, 508);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(48, 48, 864, 484);
+
+      // Header
+      ctx.fillStyle = "#1f3f5c";
+      ctx.font = 'bold 30px "SimSun", "Songti SC", Georgia, serif';
+      ctx.fillText("CHAT1999 · 千禧零点跨年见证回执", 84, 118);
+
+      ctx.strokeStyle = "#b9a277";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(84, 144);
+      ctx.lineTo(876, 144);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Metadata rows
+      ctx.fillStyle = "#5c4d35";
+      ctx.font = '22px "SimSun", "Songti SC", serif';
+      ctx.fillText("跨年时间：公元 2000 年 1 月 1 日 00:00", 84, 210);
+
+      ctx.fillStyle = "#2b2116";
+      ctx.font = 'bold 26px "Courier New", "SimSun", monospace';
+      ctx.fillText(`见证编号：第 ${padded} 位 2026 同行者`, 84, 266);
+
+      const echoText = `周杰伦备忘 · 2026 来信${meta?.hasUserLetter ? "已送达" : "已收妥"}`;
+      ctx.fillStyle = "#5c4d35";
+      ctx.font = '22px "SimSun", "Songti SC", serif';
+      ctx.fillText(`捎带回音：${echoText}`, 84, 320);
+
+      if (meta?.userLetterSnippet) {
+        const rawQuote = String(meta.userLetterSnippet).replace(/\s+/g, " ").trim();
+        const quote = rawQuote.length > 36 ? rawQuote.slice(0, 36) + "…" : rawQuote;
+        ctx.fillStyle = "#6b472b";
+        ctx.font = '19px "SimSun", "Songti SC", serif';
+        ctx.fillText(`「${quote}」`, 84, 366);
+      }
+
+      // Motto
+      ctx.fillStyle = "#1d2c3a";
+      ctx.font = 'italic 24px "SimSun", "Songti SC", serif';
+      ctx.fillText("“新世纪开始了，明天会是好天气。”", 84, 444);
+
+      // Footer
+      ctx.fillStyle = "#7a6b52";
+      ctx.font = '16px "Courier New", monospace';
+      ctx.fillText("chat1999.ravokitor.com  ·  1999-12-31 → 2000-01-01", 84, 496);
+
+      // Circular vermilion red postmark
+      ctx.save();
+      ctx.translate(768, 364);
+      ctx.rotate(-0.18);
+      ctx.strokeStyle = "#b62d26";
+      ctx.fillStyle = "#b62d26";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 86, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-66, -24);
+      ctx.lineTo(66, -24);
+      ctx.moveTo(-66, 24);
+      ctx.lineTo(66, 24);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = 'bold 18px "Courier New", monospace';
+      ctx.fillText("CHAT1999", 0, -34);
+      ctx.font = 'bold 22px "Courier New", monospace';
+      ctx.fillText("2000.01.01", 0, 8);
+      ctx.font = 'bold 19px "SimSun", serif';
+      ctx.fillText("★ 千禧邮戳", 0, 52);
+      ctx.restore();
+
+      const filename = `Chat1999_千禧零点见证回执_${padded}.png`;
+      const triggerDownload = (href, revoke = false) => {
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) setTimeout(() => URL.revokeObjectURL(href), 2000);
+      };
+
+      if (typeof canvas.toBlob === "function") {
+        canvas.toBlob((blob) => {
+          if (blob) triggerDownload(URL.createObjectURL(blob), true);
+          else triggerDownload(canvas.toDataURL("image/png"), false);
+        }, "image/png");
+      } else {
+        triggerDownload(canvas.toDataURL("image/png"), false);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function buildDawnLetterText() {
+    const callbacks = [];
+    if (progress.userLastLetter?.text) {
+      callbacks.push(`刚才那封在路上的信，零点一过就送到了：「${progress.userLastLetter.text}」`);
+    } else {
+      callbacks.push("来自二十七年后的那些信，零点一过我都收妥了。");
+    }
+    callbacks.push("周杰伦的名字我也好好存着，明年一定留心收音机。");
+    return [...callbacks, "", ...DAWN_EPILOGUE_PARAS].join("\n");
+  }
+
+  function switchTo1999() {
+    if (finaleActive) return;
+    inviteHoldActive = false;
+    progress.year2000 = false;
+    saveProgress(progress);
+    applyYearState(true);
+  }
+
+  function startCrossingCeremony() {
+    if (isUiBusy() || !els.midnightCurtain) return;
+    cancelPendingFinaleTimer();
     clearTimerList(finaleTimers);
-    els.finaleAct1.innerHTML = "";
-    els.finaleAct2.innerHTML = "";
-    if (els.finaleHr) els.finaleHr.hidden = true;
-    if (els.finaleActions) els.finaleActions.hidden = true;
+    inviteHoldActive = false;
+    finaleActive = true;
+    chatCtrl?.refreshChatButtons?.();
 
-    snowCtrl?.setSpeedScale?.(0.28);
+    const crossingPromise = fetchCrossingNumber();
     winamp?.softFadeOutForFinale?.();
+    snowCtrl?.setSpeedScale?.(0.28);
 
-    const seq = ["00:00:03", "00:00:02", "00:00:01"];
+    const curtain = els.midnightCurtain;
+    curtain.removeAttribute("data-closing");
+    if (els.midnightDawnGlow) els.midnightDawnGlow.classList.remove("lit");
+    if (els.midnightCaption) els.midnightCaption.textContent = "距离 2000 年新世纪还有";
+    if (els.midnightLed) {
+      els.midnightLed.textContent = "00:00:05";
+      els.midnightLed.classList.remove("is-zero");
+    }
+    if (els.midnightSub) els.midnightSub.hidden = true;
+    curtain.hidden = false;
+
+    const seq = ["00:00:05", "00:00:04", "00:00:03", "00:00:02", "00:00:01"];
     seq.forEach((txt, idx) => {
       finaleTimers.push(setTimeout(() => {
         winamp?.playClockTick?.();
-        clockCtrl?.setOverride?.(txt, "千禧年倒计时", "clock-warm-blink");
+        if (els.midnightLed) els.midnightLed.textContent = txt;
+        clockCtrl?.setOverride?.(txt, "千禧年倒计时", "clock-amber-hold");
       }, idx * 1000));
     });
 
+    // Zero hour at 5.0s: chime + gentle sunrise glow + flip site theme behind curtain
     finaleTimers.push(setTimeout(() => {
+      if (els.midnightCaption) els.midnightCaption.textContent = "公元两千年 · 新世纪第一天";
+      if (els.midnightLed) {
+        els.midnightLed.textContent = "2000-01-01 00:00:00";
+        els.midnightLed.classList.add("is-zero");
+      }
+      if (els.midnightSub) els.midnightSub.hidden = false;
+      if (els.midnightDawnGlow) els.midnightDawnGlow.classList.add("lit");
+      winamp?.playMidnightChime?.();
+      finaleTimers.push(setTimeout(() => {
+        winamp?.playAuldLangSyneCoda?.();
+      }, 360));
+
       progress.year2000 = true;
       progress.jayMemo = true;
       saveProgress(progress);
-      applyYearState();
+      applyYearState(true);
       clockCtrl?.clearOverride?.();
-      winamp?.playMidnightChime?.();
-      if (!els.finaleDialog.open) els.finaleDialog.showModal();
+      snowCtrl?.setSpeedScale?.(1);
+    }, 5000));
 
-      const tLine = document.createElement("p");
-      tLine.className = "finale-time";
-      tLine.textContent = "2000年1月1日 00:00:00";
-      els.finaleAct1.appendChild(tLine);
-
-      const receiptLines = [
-        "备忘录已存好：周杰伦（明年留心收音机）。"
-      ];
-      if (progress.userLastLetter?.text) {
-        receiptLines.push("刚才那封寄往 1999 的信，已经捎到了：");
-      } else {
-        receiptLines.push("来自二十七年后的五封信，都已经好好收妥了。");
-      }
-
+    // Hold warm dawn glow for 1.5s then dissolve curtain back to sunlit chat window
+    finaleTimers.push(setTimeout(() => {
+      curtain.setAttribute("data-closing", "");
       finaleTimers.push(setTimeout(() => {
-        streamLinesSequentially(els.finaleAct1, receiptLines, {
-          tag: "p",
-          className: "finale-receipt-line",
-          charMs: 38,
-          lineGapMs: 420,
-          era: "paper",
-          timers: finaleTimers,
-          isOpen: () => els.finaleDialog.open,
-          onDone: () => {
-            const afterReceipt = () => {
-              finaleTimers.push(setTimeout(() => {
-                if (!els.finaleDialog.open) return;
-                if (els.finaleHr) els.finaleHr.hidden = false;
-                streamLinesSequentially(els.finaleAct2, FINALE_LETTER_PARAS, {
-                  tag: "p",
-                  className: "finale-letter-p",
-                  charMs: 44,
-                  lineGapMs: 580,
-                  era: "paper",
-                  timers: finaleTimers,
-                  isOpen: () => els.finaleDialog.open,
-                  onDone: () => {
-                    finaleTimers.push(setTimeout(() => {
-                      if (els.finaleDialog.open && els.finaleActions) {
-                        els.finaleActions.hidden = false;
-                      }
-                    }, 520));
-                  }
+        curtain.hidden = true;
+        curtain.removeAttribute("data-closing");
+        chatCtrl?.scrollToInviteOrChat?.();
+        chatCtrl?.appendDawnDivider?.();
+
+        const letterText = buildDawnLetterText();
+        if (chatCtrl?.appendLocalChatNote) {
+          chatCtrl.appendLocalChatNote(letterText, {
+            kind: "rift-finale-letter",
+            charMs: 36,
+            withChime: false,
+            onDone: () => {
+              finaleTimers.push(setTimeout(async () => {
+                const crossingNo = await crossingPromise;
+                chatCtrl?.appendReceiptCard?.({
+                  crossingNo,
+                  hasUserLetter: Boolean(progress.userLastLetter?.text),
+                  userLetterSnippet: progress.userLastLetter?.text || ""
                 });
-              }, 700));
-            };
-
-            if (progress.userLastLetter?.text) {
-              const quote = document.createElement("blockquote");
-              quote.className = "finale-user-letter";
-              els.finaleAct1.appendChild(quote);
-              streamText(quote, `「${progress.userLastLetter.text}」`, {
-                charMs: 42,
-                era: "paper",
-                timers: finaleTimers,
-                isOpen: () => els.finaleDialog.open,
-                onDone: afterReceipt
-              });
-            } else {
-              afterReceipt();
+                finaleActive = false;
+                chatCtrl?.refreshChatButtons?.();
+              }, 420));
             }
-          }
-        });
-      }, 900));
-    }, 3000));
+          });
+        } else {
+          finaleActive = false;
+          chatCtrl?.refreshChatButtons?.();
+        }
+      }, 860));
+    }, 6500));
   }
-
-  els.finaleStay2000?.addEventListener("click", () => {
-    progress.year2000 = true;
-    saveProgress(progress);
-    applyYearState();
-    els.finaleDialog?.close();
-  });
-  els.finaleReset1999?.addEventListener("click", () => {
-    progress.year2000 = false;
-    saveProgress(progress);
-    applyYearState();
-    els.finaleDialog?.close();
-  });
-  els.finaleDialog?.addEventListener("close", () => {
-    clearTimerList(finaleTimers);
-    finaleActive = false;
-    snowCtrl?.setSpeedScale?.(1);
-    applyYearState();
-  });
 
   /* ---- Peripheral Easter Eggs: Calendar Slip & WebRing Prev ---- */
   const openCalendarSlip = () => {
@@ -1391,7 +1650,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   els.riftDots?.addEventListener("click", () => {
     if (progress.unlocked.size >= 5 && !isUiBusy()) {
       cancelPendingFinaleTimer();
-      playFinale();
+      startCrossingCeremony();
     }
   });
 
@@ -1404,6 +1663,12 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     triggerRift02,
     triggerRift03,
     triggerRift04,
+    startCrossingCeremony,
+    switchTo1999,
+    exportReceiptPng,
+    isCeremonyActive() {
+      return finaleActive;
+    },
     getDisplayState() {
       return {
         year2000: progress.year2000,

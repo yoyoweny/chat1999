@@ -13,6 +13,12 @@ const SESSIONS_KEY = "chat1999_sessions_v3";
 const LEGACY_KEY_V2 = "chat1999_messages_v2";
 const NICK_KEY = "chat1999_guestbook_nick_v1";
 const WINAMP_PREFS_KEY = "chat1999_winamp_prefs_v1";
+const MARQUEE_1999 =
+  "*** 欢迎拨号接入 Chat1999 千禧人工智能在线主机 *** 本站已完成 2000 年“千年虫(Y2K)”跨年联调测试，系统运行正常 *** 建议使用 IE 5.0 或 Netscape Communicator 4.7 (800×600 真彩色) 浏览 *** 知识库最新收录日期：1999 年 12 月 31 日 *** 欢迎在页面底部访客留言簿签名迎接新世纪 ***";
+const MARQUEE_2000 =
+  "*** 公元 2000 年 1 月 1 日晨安 *** 千年虫未曾到来，系统运行平稳 *** 谢谢来自二十七年后的你陪我跨过零点 *** 愿新世纪一切顺心 ***";
+const VER_1999 = "v1.0 千禧公测版";
+const VER_2000 = "2000 · 新世纪第一天";
 
 const NICK_PREFIXES_1999 = [
   "蓝天", "轻风", "星夜", "追风", "沧海", "午夜", "绿茶", "海风", "晨露", "云端",
@@ -86,6 +92,10 @@ const state = {
 const els = {
   snowCanvas: document.getElementById("snowCanvas"),
   btnSnow: document.getElementById("btnSnow"),
+  btnReturn1999: document.getElementById("btnReturn1999"),
+  verBadge: document.getElementById("verBadge"),
+  marqueeA: document.getElementById("marqueeA"),
+  marqueeB: document.getElementById("marqueeB"),
   y2kLiveTimer: document.getElementById("y2kLiveTimer"),
   y2kTag: document.getElementById("y2kTag"),
   linkSetHome: document.getElementById("linkSetHome"),
@@ -140,6 +150,8 @@ let lcdOverride = null;
 let clockOverride = null;
 let year2000Mode = false;
 let snowSpeedScale = 1;
+let snowDawnMode = false;
+let activeLocalStream = null;
 let lastVisitorCount = 2004;
 let lastGuestbookEntries = [];
 let specRafId = 0;
@@ -399,7 +411,7 @@ function makeSessionId() {
 }
 
 function deriveTitle(messages = []) {
-  const firstUser = messages.find((m) => m.role === "user" && m.content);
+  const firstUser = messages.find((m) => !m.localOnly && m.role === "user" && m.content);
   if (!firstUser) return "新对话";
   const clean = firstUser.content.replace(/\s+/g, " ").trim();
   return clean.length > 15 ? clean.slice(0, 15) + "…" : clean;
@@ -517,7 +529,8 @@ function renderY2kClock() {
     els.y2kTag.textContent = year2000Mode ? "公元两千年" : "千禧年倒计时";
   }
   if (year2000Mode) {
-    els.y2kLiveTimer.textContent = "2000 · 新世纪";
+    els.y2kLiveTimer.textContent = "2000 · 晨安";
+    els.y2kLiveTimer.className = "y2k-digits y2k-dawn-digits";
     return;
   }
   const now = new Date();
@@ -640,16 +653,319 @@ function renderHistoryPane() {
   }
 }
 
+function buildPostmarkSvg() {
+  const wrap = document.createElement("div");
+  wrap.className = "receipt-postmark";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = `<svg viewBox="0 0 112 112" width="104" height="104" focusable="false">
+    <circle cx="56" cy="56" r="50" fill="none" stroke="#b62d26" stroke-width="3"/>
+    <circle cx="56" cy="56" r="43" fill="none" stroke="#b62d26" stroke-width="1.2"/>
+    <line x1="16" y1="42" x2="96" y2="42" stroke="#b62d26" stroke-width="1.2"/>
+    <line x1="16" y1="70" x2="96" y2="70" stroke="#b62d26" stroke-width="1.2"/>
+    <text x="56" y="34" text-anchor="middle" fill="#b62d26" font-size="11" font-family="Courier New, monospace" font-weight="bold">CHAT1999</text>
+    <text x="56" y="61" text-anchor="middle" fill="#b62d26" font-size="14" font-family="Courier New, monospace" font-weight="bold">2000.01.01</text>
+    <text x="56" y="86" text-anchor="middle" fill="#b62d26" font-size="11.5" font-family="SimSun, serif" font-weight="bold">★ 千禧邮戳</text>
+  </svg>`;
+  return wrap;
+}
+
+function buildInviteActionRow() {
+  const row = document.createElement("div");
+  row.className = "crossing-trigger-wrap";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-retro crossing-trigger-btn";
+  const busy = Boolean(rifts?.isCeremonyActive?.());
+  btn.disabled = busy;
+  btn.textContent = year2000Mode ? "再陪它跨一次零点" : "陪它一起跨过零点";
+  btn.addEventListener("click", () => {
+    if (rifts?.isCeremonyActive?.()) return;
+    rifts?.startCrossingCeremony?.();
+  });
+  row.appendChild(btn);
+  return row;
+}
+
+function buildReceiptCardNode(meta = {}) {
+  const crossingNo = Math.max(1, Number(meta?.crossingNo || 1));
+  const padded = String(crossingNo).padStart(5, "0");
+
+  const outer = document.createElement("div");
+  outer.className = "msg-block msg-block-receipt";
+
+  const card = document.createElement("article");
+  card.className = "crossing-receipt-card";
+  card.setAttribute("aria-label", "千禧零点跨年见证回执");
+
+  const inner = document.createElement("div");
+  inner.className = "receipt-inner";
+
+  const title = document.createElement("h3");
+  title.className = "receipt-title";
+  title.textContent = "CHAT1999 · 千禧零点跨年见证回执";
+
+  const rows = document.createElement("div");
+  rows.className = "receipt-rows";
+
+  const mkRow = (label, value, strongVal = false) => {
+    const r = document.createElement("div");
+    r.className = "receipt-row";
+    const lbl = document.createElement("span");
+    lbl.className = "receipt-label";
+    lbl.textContent = label;
+    const val = document.createElement(strongVal ? "strong" : "span");
+    val.className = strongVal ? "receipt-val receipt-val-num" : "receipt-val";
+    val.textContent = value;
+    r.append(lbl, val);
+    return r;
+  };
+
+  rows.append(
+    mkRow("跨年时间：", "公元 2000 年 1 月 1 日 00:00"),
+    mkRow("见证编号：", `第 ${padded} 位 2026 同行者`, true),
+    mkRow("捎带回音：", `周杰伦备忘 · 2026 来信${meta?.hasUserLetter ? "已送达" : "已收妥"}`)
+  );
+
+  const motto = document.createElement("p");
+  motto.className = "receipt-motto";
+  motto.textContent = "“新世纪开始了，明天会是好天气。”";
+
+  inner.append(title, rows, motto, buildPostmarkSvg());
+  card.appendChild(inner);
+
+  const actions = document.createElement("div");
+  actions.className = "receipt-actions";
+
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "button";
+  saveBtn.className = "btn-retro btn-xs";
+  saveBtn.textContent = "保存纪念回执";
+
+  const backBtn = document.createElement("button");
+  backBtn.type = "button";
+  backBtn.className = "btn-retro btn-xs";
+  backBtn.textContent = "切回 1999 跨年夜";
+
+  const hint = document.createElement("span");
+  hint.className = "receipt-save-hint";
+  hint.hidden = true;
+
+  saveBtn.addEventListener("click", () => {
+    const ok = rifts?.exportReceiptPng?.(meta);
+    hint.textContent = ok ? "已导出高清 PNG 回执，快去晒图报到吧。" : "导出失败，可尝试直接截图保存。";
+    hint.hidden = false;
+  });
+
+  backBtn.addEventListener("click", () => {
+    rifts?.switchTo1999?.();
+  });
+
+  actions.append(saveBtn, backBtn, hint);
+  outer.append(card, actions);
+  return outer;
+}
+
+function getShareableMessages() {
+  return getCurrentMessages().filter((m) => !m.localOnly && (m.role === "user" || m.role === "assistant"));
+}
+
+function createTranscriptMessageNode(msg) {
+  if (msg.kind === "rift-dawn-divider") {
+    const sep = document.createElement("div");
+    sep.className = "chat-dawn-divider";
+    sep.setAttribute("role", "separator");
+    const span = document.createElement("span");
+    span.textContent = "──────── 公元 2000 年 1 月 1 日 00:00:00 ────────";
+    sep.appendChild(span);
+    return sep;
+  }
+
+  if (msg.kind === "rift-receipt") {
+    return buildReceiptCardNode(msg.meta || {});
+  }
+
+  const block = document.createElement("div");
+  block.className = "msg-block" + (msg.localOnly ? " msg-block-local" : "");
+
+  const role = document.createElement("div");
+  role.className = "msg-role " + (msg.role === "user" ? "user" : "assistant");
+  role.textContent = msg.role === "user" ? "你" : "Chat1999";
+  block.appendChild(role);
+
+  if (msg.thinking) {
+    const details = document.createElement("details");
+    details.className = "thinking-toggle";
+    const summary = document.createElement("summary");
+    summary.textContent = "思考过程";
+    const body = document.createElement("div");
+    body.className = "thinking-body";
+    body.textContent = msg.thinking;
+    details.appendChild(summary);
+    details.appendChild(body);
+    block.appendChild(details);
+  }
+
+  const content = document.createElement("div");
+  content.className = "msg-content";
+  content.textContent = msg.content;
+  block.appendChild(content);
+
+  if (msg.kind === "rift-invite") {
+    block.appendChild(buildInviteActionRow());
+  }
+
+  return block;
+}
+
+function refreshChatButtons() {
+  const busy = Boolean(rifts?.isCeremonyActive?.());
+  els.chatViewport.querySelectorAll(".crossing-trigger-btn").forEach((btn) => {
+    btn.disabled = busy;
+    btn.textContent = year2000Mode ? "再陪它跨一次零点" : "陪它一起跨过零点";
+  });
+}
+
+function appendLocalChatNote(text, { kind = "rift-whisper", meta = null, charMs = 34, withChime = true, onDone } = {}) {
+  if (state.viewingShared) {
+    onDone?.();
+    return;
+  }
+  if (activeLocalStream) {
+    activeLocalStream.finishNow();
+  }
+
+  const emptyEl = els.chatViewport.querySelector(".empty-state");
+  if (emptyEl) emptyEl.remove();
+
+  const sess = getActiveSession();
+  const full = String(text || "");
+  const msg = {
+    role: "assistant",
+    content: "",
+    localOnly: true,
+    kind,
+    meta
+  };
+  sess.messages.push(msg);
+
+  const block = document.createElement("div");
+  block.className = "msg-block msg-block-local";
+
+  const role = document.createElement("div");
+  role.className = "msg-role assistant";
+  role.textContent = "Chat1999";
+
+  const content = document.createElement("div");
+  content.className = "msg-content";
+  block.append(role, content);
+  els.chatViewport.appendChild(block);
+  els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+
+  if (withChime) {
+    winamp?.playDingToast?.();
+  }
+
+  let pos = 0;
+  let timerId = 0;
+  let done = false;
+
+  const finalize = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timerId);
+    msg.content = full;
+    content.textContent = full;
+    if (kind === "rift-invite" && !block.querySelector(".crossing-trigger-wrap")) {
+      block.appendChild(buildInviteActionRow());
+    }
+    if (activeLocalStream && activeLocalStream.msg === msg) {
+      activeLocalStream = null;
+    }
+    els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+    persistSessions();
+    renderHistoryPane();
+    onDone?.();
+  };
+
+  activeLocalStream = { msg, finishNow: finalize };
+
+  const step = () => {
+    if (done) return;
+    if (pos < full.length) {
+      pos += 1;
+      const ch = full[pos - 1];
+      msg.content = full.slice(0, pos);
+      content.textContent = msg.content;
+      els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+      if (ch && !/\s/.test(ch)) {
+        winamp?.playTypeTick?.("1999");
+      }
+      let delay = charMs;
+      if ("。！？".includes(ch)) delay = 230;
+      else if ("，；—".includes(ch)) delay = 115;
+      else if (ch === "…") delay = 290;
+      timerId = setTimeout(step, delay);
+      return;
+    }
+    finalize();
+  };
+
+  step();
+}
+
+function appendDawnDivider() {
+  if (state.viewingShared) return;
+  if (activeLocalStream) activeLocalStream.finishNow();
+  const emptyEl = els.chatViewport.querySelector(".empty-state");
+  if (emptyEl) emptyEl.remove();
+  const msg = {
+    role: "system",
+    content: "──────── 公元 2000 年 1 月 1 日 00:00:00 ────────",
+    localOnly: true,
+    kind: "rift-dawn-divider"
+  };
+  getActiveSession().messages.push(msg);
+  els.chatViewport.appendChild(createTranscriptMessageNode(msg));
+  els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+  persistSessions();
+}
+
+function appendReceiptCard(meta) {
+  if (state.viewingShared) return;
+  if (activeLocalStream) activeLocalStream.finishNow();
+  const emptyEl = els.chatViewport.querySelector(".empty-state");
+  if (emptyEl) emptyEl.remove();
+  const msg = {
+    role: "assistant",
+    content: "",
+    localOnly: true,
+    kind: "rift-receipt",
+    meta
+  };
+  getActiveSession().messages.push(msg);
+  els.chatViewport.appendChild(createTranscriptMessageNode(msg));
+  els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+  winamp?.playStampThud?.();
+  persistSessions();
+  renderHistoryPane();
+}
+
 function renderTranscript() {
+  if (activeLocalStream) {
+    const cb = activeLocalStream;
+    activeLocalStream = null;
+    cb.finishNow();
+  }
   const messages = getCurrentMessages();
   els.chatViewport.innerHTML = "";
-  els.btnShare.disabled = messages.length === 0 || state.busy;
+  els.btnShare.disabled = getShareableMessages().length === 0 || state.busy;
 
   if (messages.length === 0 && !state.busy) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
+    const dateStamp = year2000Mode ? "2000-01-01" : "1999-12-31";
     empty.innerHTML = `
-      <div class="empty-date">READY · 1999-12-31 V.90 56,000 bps</div>
+      <div class="empty-date">READY · ${dateStamp} V.90 56,000 bps</div>
       <p class="empty-headline">Chat1999 在线问答终端已连接就绪，请在下方输入问题。</p>
     `;
     els.chatViewport.appendChild(empty);
@@ -657,33 +973,7 @@ function renderTranscript() {
   }
 
   for (const msg of messages) {
-    const block = document.createElement("div");
-    block.className = "msg-block";
-
-    const role = document.createElement("div");
-    role.className = "msg-role " + (msg.role === "user" ? "user" : "assistant");
-    role.textContent = msg.role === "user" ? "你" : "Chat1999";
-    block.appendChild(role);
-
-    if (msg.thinking) {
-      const details = document.createElement("details");
-      details.className = "thinking-toggle";
-      const summary = document.createElement("summary");
-      summary.textContent = "思考过程";
-      const body = document.createElement("div");
-      body.className = "thinking-body";
-      body.textContent = msg.thinking;
-      details.appendChild(summary);
-      details.appendChild(body);
-      block.appendChild(details);
-    }
-
-    const content = document.createElement("div");
-    content.className = "msg-content";
-    content.textContent = msg.content;
-    block.appendChild(content);
-
-    els.chatViewport.appendChild(block);
+    els.chatViewport.appendChild(createTranscriptMessageNode(msg));
   }
 
   if (state.busy) {
@@ -806,7 +1096,10 @@ async function sendMessage() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         message: text,
-        history: sess.messages.slice(0, -1).slice(-16)
+        history: sess.messages
+          .slice(0, -1)
+          .filter((m) => !m.localOnly && (m.role === "user" || m.role === "assistant"))
+          .slice(-16)
       })
     });
     const data = await res.json();
@@ -839,7 +1132,7 @@ async function sendMessage() {
 }
 
 async function shareChat() {
-  const messages = getCurrentMessages();
+  const messages = getShareableMessages();
   if (messages.length === 0 || state.busy) return;
   const origLabel = els.btnShare.textContent;
   els.btnShare.disabled = true;
@@ -871,7 +1164,7 @@ async function shareChat() {
   } finally {
     setTimeout(() => {
       els.btnShare.textContent = origLabel;
-      els.btnShare.disabled = state.busy || getCurrentMessages().length === 0;
+      els.btnShare.disabled = state.busy || getShareableMessages().length === 0;
       if (!state.busy && els.statusText.textContent !== "● 主机已联机 · 知识库更新至 1999-12-31") {
         els.statusText.textContent = "● 主机已联机 · 知识库更新至 1999-12-31";
       }
@@ -1076,11 +1369,14 @@ function initSnow() {
   function frame() {
     ctx.clearRect(0, 0, w, h);
     if (state.snowOn) {
-      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillStyle = snowDawnMode
+        ? "rgba(255, 246, 214, 0.72)"
+        : "rgba(255, 255, 255, 0.85)";
+      const mult = snowSpeedScale * (snowDawnMode ? 0.42 : 1);
       for (const f of flakes) {
         ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
-        f.y += f.speedY * snowSpeedScale;
-        f.x += f.drift * snowSpeedScale;
+        f.y += f.speedY * mult;
+        f.x += f.drift * mult;
         if (f.y > h) {
           f.y = -4;
           f.x = Math.random() * w;
@@ -1143,6 +1439,10 @@ function bindEvents() {
   els.btnSnow.addEventListener("click", () => {
     state.snowOn = !state.snowOn;
     els.btnSnow.setAttribute("aria-pressed", String(state.snowOn));
+  });
+
+  els.btnReturn1999?.addEventListener("click", () => {
+    rifts?.switchTo1999?.();
   });
 
   els.btnToggleGbForm.addEventListener("click", () => {
@@ -1289,7 +1589,39 @@ async function init() {
     snowCtrl: {
       setSpeedScale(scale) {
         snowSpeedScale = Math.max(0, Number(scale) || 0);
+      },
+      setDawnMode(on) {
+        snowDawnMode = Boolean(on);
       }
+    },
+    dawnCtrl: {
+      setDawnTheme(on) {
+        const active = Boolean(on);
+        document.documentElement.classList.toggle("year-2000-dawn", active);
+        document.body.classList.toggle("year-2000-dawn", active);
+        if (els.btnReturn1999) els.btnReturn1999.hidden = !active;
+        if (els.verBadge) els.verBadge.textContent = active ? VER_2000 : VER_1999;
+        const mText = active ? MARQUEE_2000 : MARQUEE_1999;
+        if (els.marqueeA) els.marqueeA.textContent = mText;
+        if (els.marqueeB) els.marqueeB.textContent = mText;
+        snowDawnMode = active;
+      }
+    },
+    chatCtrl: {
+      appendLocalChatNote,
+      appendDawnDivider,
+      appendReceiptCard,
+      hasInviteMessage() {
+        return getActiveSession().messages.some((m) => m.kind === "rift-invite");
+      },
+      scrollToInviteOrChat() {
+        window.scrollTo({
+          top: 0,
+          behavior: prefersReducedMotion.matches ? "auto" : "smooth"
+        });
+        els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+      },
+      refreshChatButtons
     },
     visitorCtrl: {
       getCount() {

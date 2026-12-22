@@ -25,6 +25,68 @@ html, body {
   color: #000000;
   font-family: "SimSun", "NSimSun", "Songti SC", "Times New Roman", serif;
   font-size: 13px;
+  transition: background-color 1s ease;
+}
+
+html.year-2000-dawn,
+body.year-2000-dawn {
+  background-color: #7c97aa;
+  background-image: linear-gradient(180deg, #cad3d6 0%, #9ab0c0 42%, #728da2 100%);
+  background-attachment: fixed;
+}
+
+body.year-2000-dawn .ver-badge {
+  background: #e0b956;
+  color: #2a1d04;
+  border-color: #8f6714;
+  font-weight: bold;
+}
+
+body.year-2000-dawn .y2k-lcd-box {
+  background: #1b242c;
+}
+
+body.year-2000-dawn .y2k-tag {
+  color: #e4d4a6;
+}
+
+.y2k-dawn-digits {
+  color: #ffe08a;
+  letter-spacing: 0.6px;
+}
+
+.clock-amber-hold {
+  color: #ffd27d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clock-amber-hold {
+    animation: amberHoldPulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes amberHoldPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
+}
+
+.return-1999-btn {
+  white-space: nowrap;
+  font-size: 11.5px;
+  padding: 3px 6px;
+}
+
+.return-1999-btn[hidden] {
+  display: none;
+}
+
+body.year-2000-dawn .marquee-box {
+  background: #1b232b;
+  color: #f3d58d;
+}
+
+body.year-2000-dawn .win-titlebar {
+  background: linear-gradient(90deg, #1d4268, #4d7ea8);
 }
 
 a {
@@ -1613,107 +1675,245 @@ dialog::backdrop {
   padding: 4px 14px 12px;
 }
 
-/* Finale: Warm Midnight Letter & Callbacks */
-.finale-dialog {
-  width: min(560px, calc(100vw - 20px));
-  max-height: 88vh;
-  margin: auto;
-  padding: 0;
-  border: 1px solid #96876d;
-  background: #f9f3e6;
-  color: #262018;
-  overflow-y: auto;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-}
-
-.finale-dialog[open] {
-  display: block;
-}
-
-.finale-dialog::backdrop {
-  background: rgba(12, 16, 24, 0.8);
-}
-
-.finale-card {
-  padding: 26px 26px 22px;
+/* V4 Stage A: Fullscreen 5-Second Midnight Countdown & Dawn Break */
+.midnight-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: #071324;
+  color: #f0f4fa;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(150, 130, 96, 0.07) 0 1px,
-      transparent 1px 29px
-    ),
-    #f9f3e6;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 1;
+  transition: opacity 0.8s ease;
 }
 
-.finale-act1 {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-family: "SimSun", "Courier New", serif;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: #3a3123;
-}
-
-.finale-time {
-  margin: 0;
-  font-family: "Courier New", monospace;
-  font-size: clamp(19px, 4.6vw, 24px);
-  font-weight: bold;
-  letter-spacing: 1px;
-  color: #1f4f32;
-}
-
-.finale-receipt-line {
-  margin: 0;
-}
-
-.finale-user-letter {
-  margin: 2px 0 0;
-  padding: 7px 11px;
-  border-left: 3px solid #9e6b44;
-  background: rgba(255, 255, 255, 0.65);
-  color: #4d2e18;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.finale-hr {
-  border: none;
-  border-top: 1px dashed #bfa988;
-  margin: 2px 0;
-}
-
-.finale-hr[hidden] {
+.midnight-curtain[hidden] {
   display: none;
 }
 
-.finale-act2 {
+.midnight-curtain[data-closing] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@starting-style {
+  .midnight-curtain {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .midnight-curtain {
+    transition-duration: 0.15s;
+  }
+}
+
+.midnight-dawn-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 85% 65% at 50% 18%,
+    rgba(255, 224, 150, 0.42) 0%,
+    rgba(240, 198, 128, 0.16) 44%,
+    transparent 76%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease;
+}
+
+.midnight-dawn-glow.lit {
+  opacity: 1;
+}
+
+.midnight-stage {
+  position: relative;
+  z-index: 1;
+  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 18px;
+}
+
+.midnight-caption {
   font-family: "SimSun", "Songti SC", serif;
   font-size: 15px;
-  line-height: 1.82;
-  color: #211c15;
+  letter-spacing: 2px;
+  color: #c2cfe0;
 }
 
-.finale-letter-p {
+.midnight-led {
+  font-family: "Courier New", monospace;
+  font-size: clamp(30px, 9vw, 68px);
+  font-weight: bold;
+  letter-spacing: 3px;
+  color: #66ff99;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.midnight-led.is-zero {
+  color: #ffe4a0;
+  letter-spacing: 2px;
+}
+
+.midnight-sub {
+  font-family: "SimSun", "Songti SC", serif;
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: #f6e6bd;
+}
+
+.midnight-sub[hidden] {
+  display: none;
+}
+
+/* V4 Stage C: In-Chat Midnight Invite, Divider & Vintage Receipt Card */
+.crossing-trigger-wrap {
+  margin-top: 10px;
+}
+
+.crossing-trigger-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #2b1d04;
+  background: #efe2bd;
+  box-shadow:
+    inset -1px -1px 0 #705520,
+    inset 1px 1px 0 #fffaf0,
+    inset -2px -2px 0 #a38343,
+    inset 2px 2px 0 #f7eed5;
+}
+
+.crossing-trigger-btn:focus-visible {
+  outline: 2px solid #8f6714;
+  outline-offset: 2px;
+}
+
+.crossing-trigger-btn:disabled {
+  background: var(--face);
+  color: var(--shadow);
+}
+
+.chat-dawn-divider {
+  flex-shrink: 0;
+  text-align: center;
+  color: #8c6820;
+  font-family: "Courier New", "SimSun", monospace;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  line-height: 1.4;
+  padding: 4px 0;
+  margin: 10px 0 6px;
+  user-select: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.msg-block-receipt {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crossing-receipt-card {
+  position: relative;
+  background: #f8f1dc;
+  border: 1px solid #9e885f;
+  padding: 5px;
+  max-width: 520px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.receipt-inner {
+  position: relative;
+  border: 1px dashed #b9a277;
+  padding: 14px 16px 16px;
+  padding-right: 118px;
+  min-height: 158px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(154, 132, 92, 0.08) 0 1px,
+      transparent 1px 28px
+    ),
+    #f8f1dc;
+}
+
+.receipt-title {
   margin: 0;
+  font-family: "SimSun", "Songti SC", serif;
+  font-size: 14.5px;
+  font-weight: bold;
+  color: #1f3f5c;
+  letter-spacing: 0.6px;
+  border-bottom: 1px solid #cbb791;
+  padding-bottom: 6px;
 }
 
-.finale-actions {
+.receipt-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #3f3220;
+}
+
+.receipt-row {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  padding-top: 8px;
+  gap: 2px;
 }
 
-.finale-actions[hidden] {
+.receipt-label {
+  color: #5c4d35;
+}
+
+.receipt-val-num {
+  color: #1f2b38;
+  font-family: "Courier New", "SimSun", monospace;
+}
+
+.receipt-motto {
+  margin: 4px 0 0;
+  font-family: "SimSun", "Songti SC", serif;
+  font-size: 13.5px;
+  color: #211c15;
+  font-style: italic;
+}
+
+.receipt-postmark {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  transform: rotate(-11deg);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.receipt-save-hint {
+  font-size: 12px;
+  color: #2f5b3f;
+}
+
+.receipt-save-hint[hidden] {
   display: none;
 }
 
@@ -1736,7 +1936,8 @@ dialog::backdrop {
 .dial-billing-toast button:focus-visible,
 .calendar-slip-dialog button:focus-visible,
 .webring-note-dialog button:focus-visible,
-.finale-dialog button:focus-visible {
+.receipt-actions button:focus-visible,
+.return-1999-btn:focus-visible {
   outline: 2px solid #000080;
   outline-offset: 2px;
 }
@@ -2420,7 +2621,23 @@ dialog::backdrop {
     right: 12px;
     bottom: 12px;
   }
-  .finale-card {
-    padding: 20px 18px 18px;
+  .receipt-inner {
+    padding: 12px 12px 14px;
+    padding-right: 12px;
+    min-height: 0;
+  }
+  .receipt-postmark {
+    position: static;
+    align-self: flex-end;
+    margin-top: -12px;
+    transform: rotate(-10deg) scale(0.76);
+    transform-origin: bottom right;
+  }
+  .chat-dawn-divider {
+    font-size: 11px;
+    letter-spacing: 0.2px;
+  }
+  .header-right-tools {
+    flex-wrap: wrap;
   }
 }

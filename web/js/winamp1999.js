@@ -883,6 +883,37 @@ export function createWinampPlayer({ onStateChange } = {}) {
     }, 950);
   }
 
+  function playAuldLangSyneCoda() {
+    clearTimeout(finaleFadeTimer);
+    finaleFadeTimer = null;
+    const audioCtx = ensureContext();
+    if (!audioCtx || volume <= 0) return;
+
+    stopScheduler(false);
+    playing = true;
+    pitchScale = 1;
+    trackIndex = 0; // auld-lang-syne
+    currentBeatInLoop = 48; // bars 12-15 warm coda
+    loopsDone = 1;
+    elapsedSec = 33;
+
+    const now = audioCtx.currentTime;
+    if (masterFilter) {
+      masterFilter.frequency.cancelScheduledValues(now);
+      masterFilter.frequency.setValueAtTime(3800, now);
+    }
+    if (masterGain) {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.gain.linearRampToValueAtTime(Math.max(0.0001, volume * 0.34), now + 1.4);
+    }
+
+    nextBeatTime = now + 0.12;
+    lastTickAt = now;
+    startScheduler();
+    notify();
+  }
+
   function playTapeFlip() {
     const audioCtx = ensureContext();
     if (!audioCtx || !noiseBuffer || volume <= 0) return;
@@ -1374,6 +1405,7 @@ export function createWinampPlayer({ onStateChange } = {}) {
     dipRiftAmbient,
     snapCutRiftAudio,
     softFadeOutForFinale,
+    playAuldLangSyneCoda,
     playTapeFlip,
     playOicqBeep,
     playDingToast,

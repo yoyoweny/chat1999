@@ -437,6 +437,29 @@ async function getCounter(env, key) {
   }
 }
 
+async function getCrossingCount(env) {
+  if (!env.DB) return 0;
+  try {
+    const row = await env.DB.prepare(`SELECT val FROM site_counters WHERE key = 'crossings'`).first();
+    return Math.max(0, Number(row?.val || 0));
+  } catch {
+    return 0;
+  }
+}
+
+async function incrementCrossingCount(env) {
+  if (!env.DB) return 1;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO site_counters (key, val) VALUES ('crossings', 1)
+       ON CONFLICT(key) DO UPDATE SET val = val + 1`
+    ).run();
+    return Math.max(1, await getCrossingCount(env));
+  } catch {
+    return 1;
+  }
+}
+
 async function incrementCounter(env, key, delta = 1) {
   if (!env.DB) return 2004;
   try {
@@ -806,6 +829,24 @@ export default {
           ? await incrementCounter(env, "visitors", 1)
           : await getCounter(env, "visitors");
         return jsonResponse({ visitors });
+      }
+    }
+
+    if (url.pathname === "/api/crossing") {
+      if (request.method === "GET") {
+        const crossingNo = await getCrossingCount(env);
+        return jsonResponse(
+          { ok: true, crossingNo },
+          200,
+          { "cache-control": "public, max-age=15, s-maxage=15" }
+        );
+      }
+      if (request.method === "POST") {
+        const rl = checkRateLimit(request, "crossing_10m", 1, 600_000);
+        const crossingNo = rl.allowed
+          ? await incrementCrossingCount(env)
+          : Math.max(1, await getCrossingCount(env));
+        return jsonResponse({ ok: true, crossingNo });
       }
     }
 

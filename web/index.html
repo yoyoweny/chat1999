@@ -54,6 +54,7 @@
             <span class="y2k-tag" id="y2kTag">千禧年倒计时</span>
             <span class="y2k-digits" id="y2kLiveTimer">02:14:59</span>
           </div>
+          <button type="button" id="btnReturn1999" class="btn-retro btn-xs return-1999-btn" hidden>[ 回到 1999 ]</button>
           <button
             type="button"
             id="btnSnow"
@@ -491,18 +492,15 @@
     </div>
   </dialog>
 
-  <!-- Finale: Crossing 2000-01-01 00:00:00 Letter & Callbacks -->
-  <dialog class="finale-dialog" id="finaleDialog" aria-label="跨过零点的回信">
-    <div class="finale-card">
-      <div class="finale-act1" id="finaleAct1"></div>
-      <hr class="finale-hr" id="finaleHr" hidden />
-      <div class="finale-act2" id="finaleAct2"></div>
-      <div class="finale-actions" id="finaleActions" hidden>
-        <button type="button" class="btn-retro" id="btnFinaleStay2000">停在 2000 年的第一天</button>
-        <button type="button" class="btn-retro" id="btnFinaleReset1999">回到 1999 跨年夜</button>
-      </div>
+  <!-- V4 Stage A: Fullscreen 5-Second Midnight Countdown & Dawn Break -->
+  <div id="midnightCurtain" class="midnight-curtain" hidden role="dialog" aria-modal="true" aria-label="跨过千禧年零点倒数">
+    <div class="midnight-dawn-glow" id="midnightDawnGlow" aria-hidden="true"></div>
+    <div class="midnight-stage">
+      <div class="midnight-caption" id="midnightCaption">距离 2000 年新世纪还有</div>
+      <div class="midnight-led" id="midnightLed" aria-live="assertive">00:00:05</div>
+      <div class="midnight-sub" id="midnightSub" hidden>新世纪到了 · 晨安</div>
     </div>
-  </dialog>
+  </div>
 
   <script type="module" src="/js/app.js"></script>
 </body>
