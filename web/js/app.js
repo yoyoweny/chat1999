@@ -19,6 +19,11 @@ const MARQUEE_2000 =
   "*** 公元 2000 年 1 月 1 日晨安 *** 千年虫未曾到来，系统运行平稳 *** 谢谢来自二十七年后的你陪我跨过零点 *** 愿新世纪一切顺心 ***";
 const VER_1999 = "v1.0 千禧公测版";
 const VER_2000 = "2000 · 新世纪第一天";
+const NYE_SESSION_TITLE = "1999 跨年夜 · 留声记录";
+
+function isUiOnlyMessage(m) {
+  return Boolean(m?.uiOnly || m?.kind === "rift-dawn-divider" || m?.kind === "rift-receipt");
+}
 
 const NICK_PREFIXES_1999 = [
   "蓝天", "轻风", "星夜", "追风", "沧海", "午夜", "绿茶", "海风", "晨露", "云端",
@@ -413,10 +418,61 @@ function makeSessionId() {
 }
 
 function deriveTitle(messages = []) {
-  const firstUser = messages.find((m) => !m.localOnly && m.role === "user" && m.content);
+  const firstUser = messages.find((m) => !isUiOnlyMessage(m) && m.role === "user" && m.content);
   if (!firstUser) return "新对话";
   const clean = firstUser.content.replace(/\s+/g, " ").trim();
   return clean.length > 15 ? clean.slice(0, 15) + "…" : clean;
+}
+
+function pinNyeSessionFirst() {
+  const idx = state.sessions.findIndex((s) => s.isNyeStory);
+  if (idx > 0) {
+    const [nye] = state.sessions.splice(idx, 1);
+    state.sessions.unshift(nye);
+  }
+}
+
+function ensureNyeSession({ focus = true } = {}) {
+  if (focus && state.viewingShared) {
+    state.viewingShared = false;
+    state.sharedMessages = null;
+    els.sharedNotice.hidden = true;
+    if (window.location.pathname.startsWith("/s/")) {
+      window.history.replaceState({}, "", "/");
+    }
+  }
+
+  let nye = state.sessions.find((s) => s.isNyeStory);
+  if (!nye) {
+    const cur = getActiveSession();
+    if (!state.busy && !state.viewingShared && cur.messages.length === 0) {
+      cur.isNyeStory = true;
+      cur.title = NYE_SESSION_TITLE;
+      cur.updatedAt = Date.now();
+      nye = cur;
+    } else {
+      nye = {
+        id: makeSessionId(),
+        title: NYE_SESSION_TITLE,
+        updatedAt: Date.now(),
+        isNyeStory: true,
+        messages: []
+      };
+      state.sessions.unshift(nye);
+    }
+  }
+  nye.title = NYE_SESSION_TITLE;
+  nye.updatedAt = Date.now();
+  pinNyeSessionFirst();
+
+  if (focus && !state.busy) {
+    const switched = state.activeSessionId !== nye.id;
+    state.activeSessionId = nye.id;
+    if (switched) {
+      renderAll();
+    }
+  }
+  return nye;
 }
 
 function formatShortTime(ts) {
@@ -774,7 +830,13 @@ function buildReceiptCardNode(meta = {}) {
 }
 
 function getShareableMessages() {
-  return getCurrentMessages().filter((m) => !m.localOnly && (m.role === "user" || m.role === "assistant"));
+  return getCurrentMessages().filter(
+    (m) =>
+      !isUiOnlyMessage(m) &&
+      (m.role === "user" || m.role === "assistant") &&
+      typeof m.content === "string" &&
+      m.content.trim().length > 0
+  );
 }
 
 function createTranscriptMessageNode(msg) {
@@ -793,7 +855,7 @@ function createTranscriptMessageNode(msg) {
   }
 
   const block = document.createElement("div");
-  block.className = "msg-block" + (msg.localOnly ? " msg-block-local" : "");
+  block.className = "msg-block" + (msg.kind ? " msg-block-local" : "");
 
   const role = document.createElement("div");
   role.className = "msg-role " + (msg.role === "user" ? "user" : "assistant");
@@ -834,27 +896,32 @@ function refreshChatButtons() {
 }
 
 function appendLocalChatNote(text, { kind = "rift-whisper", meta = null, charMs = 34, withChime = true, onDone } = {}) {
-  if (state.viewingShared) {
-    onDone?.();
-    return;
-  }
   if (activeLocalStream) {
     activeLocalStream.finishNow();
+  }
+
+  const nye = ensureNyeSession({ focus: !state.busy });
+  const full = String(text || "");
+  const msg = {
+    role: "assistant",
+    content: "",
+    kind,
+    meta
+  };
+
+  if (state.busy) {
+    msg.content = full;
+    nye.messages.push(msg);
+    persistSessions();
+    renderHistoryPane();
+    onDone?.();
+    return;
   }
 
   const emptyEl = els.chatViewport.querySelector(".empty-state");
   if (emptyEl) emptyEl.remove();
 
-  const sess = getActiveSession();
-  const full = String(text || "");
-  const msg = {
-    role: "assistant",
-    content: "",
-    localOnly: true,
-    kind,
-    meta
-  };
-  sess.messages.push(msg);
+  nye.messages.push(msg);
 
   const block = document.createElement("div");
   block.className = "msg-block msg-block-local";
@@ -892,6 +959,7 @@ function appendLocalChatNote(text, { kind = "rift-whisper", meta = null, charMs 
     els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
     persistSessions();
     renderHistoryPane();
+    els.btnShare.disabled = getShareableMessages().length === 0 || state.busy;
     onDone?.();
   };
 
@@ -922,38 +990,42 @@ function appendLocalChatNote(text, { kind = "rift-whisper", meta = null, charMs 
 }
 
 function appendDawnDivider() {
-  if (state.viewingShared) return;
   if (activeLocalStream) activeLocalStream.finishNow();
-  const emptyEl = els.chatViewport.querySelector(".empty-state");
-  if (emptyEl) emptyEl.remove();
+  const nye = ensureNyeSession({ focus: !state.busy });
   const msg = {
     role: "system",
     content: "──────── 公元 2000 年 1 月 1 日 00:00:00 ────────",
-    localOnly: true,
+    uiOnly: true,
     kind: "rift-dawn-divider"
   };
-  getActiveSession().messages.push(msg);
-  els.chatViewport.appendChild(createTranscriptMessageNode(msg));
-  els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+  nye.messages.push(msg);
+  if (state.activeSessionId === nye.id && !state.viewingShared) {
+    const emptyEl = els.chatViewport.querySelector(".empty-state");
+    if (emptyEl) emptyEl.remove();
+    els.chatViewport.appendChild(createTranscriptMessageNode(msg));
+    els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+  }
   persistSessions();
 }
 
 function appendReceiptCard(meta) {
-  if (state.viewingShared) return;
   if (activeLocalStream) activeLocalStream.finishNow();
-  const emptyEl = els.chatViewport.querySelector(".empty-state");
-  if (emptyEl) emptyEl.remove();
+  const nye = ensureNyeSession({ focus: !state.busy });
   const msg = {
     role: "assistant",
     content: "",
-    localOnly: true,
+    uiOnly: true,
     kind: "rift-receipt",
     meta
   };
-  getActiveSession().messages.push(msg);
-  els.chatViewport.appendChild(createTranscriptMessageNode(msg));
-  els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
-  winamp?.playStampThud?.();
+  nye.messages.push(msg);
+  if (state.activeSessionId === nye.id && !state.viewingShared) {
+    const emptyEl = els.chatViewport.querySelector(".empty-state");
+    if (emptyEl) emptyEl.remove();
+    els.chatViewport.appendChild(createTranscriptMessageNode(msg));
+    els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+    winamp?.playStampThud?.();
+  }
   persistSessions();
   renderHistoryPane();
 }
@@ -1029,6 +1101,7 @@ function startNewSession() {
 
   const fresh = createBlankSession();
   state.sessions.unshift(fresh);
+  pinNyeSessionFirst();
   state.activeSessionId = fresh.id;
   if (state.sessions.length >= 2) {
     state.historyOpen = true;
@@ -1091,9 +1164,12 @@ async function sendMessage() {
 
   const sess = getActiveSession();
   sess.messages.push({ role: "user", content: text });
-  sess.title = deriveTitle(sess.messages);
+  if (!sess.isNyeStory) {
+    sess.title = deriveTitle(sess.messages);
+  }
   sess.updatedAt = Date.now();
   state.sessions = [sess, ...state.sessions.filter((s) => s.id !== sess.id)];
+  pinNyeSessionFirst();
 
   els.chatInput.value = "";
   els.chatInput.style.height = "";
@@ -1112,7 +1188,13 @@ async function sendMessage() {
         message: text,
         history: sess.messages
           .slice(0, -1)
-          .filter((m) => !m.localOnly && (m.role === "user" || m.role === "assistant"))
+          .filter(
+            (m) =>
+              !isUiOnlyMessage(m) &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string" &&
+              m.content.trim().length > 0
+          )
           .slice(-16),
         clientState: rifts?.getClientState?.() || {
           jayMemo: false,
@@ -1642,7 +1724,9 @@ async function init() {
       appendDawnDivider,
       appendReceiptCard,
       hasInviteMessage() {
-        return getActiveSession().messages.some((m) => m.kind === "rift-invite");
+        return (state.sessions.find((s) => s.isNyeStory) || getActiveSession()).messages.some(
+          (m) => m.kind === "rift-invite"
+        );
       },
       scrollToInviteOrChat() {
         window.scrollTo({

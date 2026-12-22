@@ -533,6 +533,9 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       case 2:
         return "我把“周杰伦”这个名字认真抄进备忘录了。要是明年收音机里真的播到他的歌，我一定会记得，是今晚的一位朋友提前告诉我的。";
       case 3: {
+        if (lastRift03SiteKey === "oicq") {
+          return "刚才好像看到你在看「OICQ 99b」。那时候一上线就响起来的“滴滴滴滴”声，你还记得吗？";
+        }
         const name = RIFT03_DISPLAY_NAMES[lastRift03SiteKey] || "旧网页";
         return `刚才好像看到你在翻「${name}」。外面雪下得大了些，拨号线路不太稳——你从前也常去那里逛吗？`;
       }
