@@ -621,17 +621,6 @@ function renderVisitorNumber(num) {
   }
 }
 
-function renderVisitorDisplayOnly(numOrStr) {
-  const str = String(numOrStr ?? 1).padStart(6, "0").slice(-7);
-  els.visitorDigits.innerHTML = "";
-  for (const ch of str) {
-    const span = document.createElement("span");
-    span.className = "digit-cell";
-    span.textContent = ch;
-    els.visitorDigits.appendChild(span);
-  }
-}
-
 async function registerVisit() {
   try {
     let shouldCount = true;
@@ -727,17 +716,89 @@ function buildPostmarkSvg() {
   return wrap;
 }
 
+function buildQuickReplyRow(msg) {
+  const row = document.createElement("div");
+  row.className = "quick-reply-row";
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "快捷回应");
+  const actId = msg.meta?.actId;
+  for (const opt of msg.meta?.quickReplies || []) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-retro quick-reply-btn";
+    btn.textContent = opt.label;
+    btn.addEventListener("click", () => {
+      rifts?.handleQuickReply?.(actId, opt.id, opt.label);
+    });
+    row.appendChild(btn);
+  }
+  return row;
+}
+
+function collapseAllQuickReplies() {
+  let changed = false;
+  for (const sess of state.sessions) {
+    for (const m of sess.messages) {
+      if (m.kind === "rift-prompt" && m.meta && !m.meta.resolved && Array.isArray(m.meta.quickReplies)) {
+        m.meta.resolved = true;
+        changed = true;
+      }
+    }
+  }
+  els.chatViewport.querySelectorAll(".quick-reply-row").forEach((el) => el.remove());
+  if (changed) persistSessions();
+}
+
+function hasActivePromptForAct(actId) {
+  const nye = state.sessions.find((s) => s.isNyeStory);
+  if (!nye) return false;
+  return nye.messages.some(
+    (m) =>
+      m.kind === "rift-prompt" &&
+      m.meta &&
+      !m.meta.resolved &&
+      m.meta.actId === actId
+  );
+}
+
+function appendLocalUserMessage(text) {
+  if (activeLocalStream) {
+    activeLocalStream.finishNow();
+  }
+  const nye = ensureNyeSession({ focus: !state.busy });
+  const msg = { role: "user", content: String(text || "").trim() };
+  if (!msg.content) return;
+  nye.messages.push(msg);
+  if (state.activeSessionId === nye.id && !state.viewingShared) {
+    const emptyEl = els.chatViewport.querySelector(".empty-state");
+    if (emptyEl) emptyEl.remove();
+    els.chatViewport.appendChild(createTranscriptMessageNode(msg));
+    els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+  }
+  persistSessions();
+  renderHistoryPane();
+  els.btnShare.disabled = getShareableMessages().length === 0 || state.busy;
+}
+
 function buildInviteActionRow() {
   const row = document.createElement("div");
   row.className = "crossing-trigger-wrap";
+  const crossed = Boolean(rifts?.hasCrossedMidnight?.() || year2000Mode);
+  if (crossed) {
+    const badge = document.createElement("span");
+    badge.className = "crossing-witnessed-badge";
+    badge.textContent = "✓ 已陪它跨过 2000 年零点";
+    row.appendChild(badge);
+    return row;
+  }
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "btn-retro crossing-trigger-btn";
   const busy = Boolean(rifts?.isCeremonyActive?.());
   btn.disabled = busy;
-  btn.textContent = year2000Mode ? "再陪它跨一次零点" : "陪它一起跨过零点";
+  btn.textContent = "陪它一起跨过零点";
   btn.addEventListener("click", () => {
-    if (rifts?.isCeremonyActive?.()) return;
+    if (rifts?.isCeremonyActive?.() || rifts?.hasCrossedMidnight?.()) return;
     rifts?.startCrossingCeremony?.();
   });
   row.appendChild(btn);
@@ -747,6 +808,7 @@ function buildInviteActionRow() {
 function buildReceiptCardNode(meta = {}) {
   const crossingNo = Math.max(1, Number(meta?.crossingNo || 1));
   const padded = String(crossingNo).padStart(5, "0");
+  const hasJayMemo = meta?.hasJayMemo !== false;
 
   const outer = document.createElement("div");
   outer.className = "msg-block msg-block-receipt";
@@ -781,14 +843,25 @@ function buildReceiptCardNode(meta = {}) {
   rows.append(
     mkRow("跨年时间：", "公元 2000 年 1 月 1 日 00:00"),
     mkRow("见证编号：", `第 ${padded} 位 2026 同行者`, true),
-    mkRow("捎带回音：", `周杰伦备忘 · 2026 来信${meta?.hasUserLetter ? "已送达" : "已收妥"}`)
+    mkRow("捎带回音：", `${hasJayMemo ? "周杰伦备忘" : "磁带备忘"} · 2026 来信${meta?.hasUserLetter ? "已送达" : "已收妥"}`)
   );
+
+  inner.append(title, rows);
+
+  if (meta?.userLetterSnippet) {
+    const rawQuote = String(meta.userLetterSnippet).replace(/\s+/g, " ").trim();
+    const quote = rawQuote.length > 44 ? rawQuote.slice(0, 44) + "…" : rawQuote;
+    const quoteEl = document.createElement("div");
+    quoteEl.className = "receipt-quote";
+    quoteEl.textContent = `留给 1999：「${quote}」`;
+    inner.appendChild(quoteEl);
+  }
 
   const motto = document.createElement("p");
   motto.className = "receipt-motto";
   motto.textContent = "“新世纪开始了，明天会是好天气。”";
 
-  inner.append(title, rows, motto, buildPostmarkSvg());
+  inner.append(motto, buildPostmarkSvg());
   card.appendChild(inner);
 
   const actions = document.createElement("div");
@@ -802,7 +875,7 @@ function buildReceiptCardNode(meta = {}) {
   const backBtn = document.createElement("button");
   backBtn.type = "button";
   backBtn.className = "btn-retro btn-xs";
-  backBtn.textContent = "切回 1999 跨年夜";
+  backBtn.textContent = "回到 1999";
 
   const hint = document.createElement("span");
   hint.className = "receipt-save-hint";
@@ -882,6 +955,13 @@ function createTranscriptMessageNode(msg) {
 
   if (msg.kind === "rift-invite") {
     block.appendChild(buildInviteActionRow());
+  } else if (
+    msg.kind === "rift-prompt" &&
+    !msg.meta?.resolved &&
+    Array.isArray(msg.meta?.quickReplies) &&
+    msg.meta.quickReplies.length > 0
+  ) {
+    block.appendChild(buildQuickReplyRow(msg));
   }
 
   return block;
@@ -889,15 +969,30 @@ function createTranscriptMessageNode(msg) {
 
 function refreshChatButtons() {
   const busy = Boolean(rifts?.isCeremonyActive?.());
-  els.chatViewport.querySelectorAll(".crossing-trigger-btn").forEach((btn) => {
-    btn.disabled = busy;
-    btn.textContent = year2000Mode ? "再陪它跨一次零点" : "陪它一起跨过零点";
+  const crossed = Boolean(rifts?.hasCrossedMidnight?.() || year2000Mode);
+  els.chatViewport.querySelectorAll(".crossing-trigger-wrap").forEach((wrap) => {
+    if (crossed) {
+      wrap.innerHTML = "";
+      const badge = document.createElement("span");
+      badge.className = "crossing-witnessed-badge";
+      badge.textContent = "✓ 已陪它跨过 2000 年零点";
+      wrap.appendChild(badge);
+    } else {
+      const btn = wrap.querySelector(".crossing-trigger-btn");
+      if (btn) {
+        btn.disabled = busy;
+        btn.textContent = "陪它一起跨过零点";
+      }
+    }
   });
 }
 
 function appendLocalChatNote(text, { kind = "rift-whisper", meta = null, charMs = 34, withChime = true, onDone } = {}) {
   if (activeLocalStream) {
     activeLocalStream.finishNow();
+  }
+  if (kind === "rift-prompt" || kind === "rift-invite") {
+    collapseAllQuickReplies();
   }
 
   const nye = ensureNyeSession({ focus: !state.busy });
@@ -952,6 +1047,14 @@ function appendLocalChatNote(text, { kind = "rift-whisper", meta = null, charMs 
     content.textContent = full;
     if (kind === "rift-invite" && !block.querySelector(".crossing-trigger-wrap")) {
       block.appendChild(buildInviteActionRow());
+    } else if (
+      kind === "rift-prompt" &&
+      !msg.meta?.resolved &&
+      Array.isArray(msg.meta?.quickReplies) &&
+      msg.meta.quickReplies.length > 0 &&
+      !block.querySelector(".quick-reply-row")
+    ) {
+      block.appendChild(buildQuickReplyRow(msg));
     }
     if (activeLocalStream && activeLocalStream.msg === msg) {
       activeLocalStream = null;
@@ -1163,6 +1266,29 @@ async function sendMessage() {
   }
 
   const sess = getActiveSession();
+  if (sess.isNyeStory) {
+    const pendingPrompt = [...sess.messages]
+      .reverse()
+      .find(
+        (m) =>
+          m.kind === "rift-prompt" &&
+          m.meta &&
+          !m.meta.resolved &&
+          Array.isArray(m.meta.quickReplies)
+      );
+    if (pendingPrompt) {
+      collapseAllQuickReplies();
+      const handledLocally = Boolean(
+        rifts?.onUserFreeReplyForAct?.(pendingPrompt.meta.actId, text)
+      );
+      if (handledLocally) {
+        els.chatInput.value = "";
+        els.chatInput.style.height = "";
+        els.chatInput.focus();
+        return;
+      }
+    }
+  }
   sess.messages.push({ role: "user", content: text });
   if (!sess.isNyeStory) {
     sess.title = deriveTitle(sess.messages);
@@ -1230,6 +1356,7 @@ async function sendMessage() {
     els.btnSend.disabled = false;
     renderAll();
     els.chatInput.focus();
+    rifts?.onChatTurnSettled?.();
   }
 }
 
@@ -1721,6 +1848,9 @@ async function init() {
     },
     chatCtrl: {
       appendLocalChatNote,
+      appendLocalUserMessage,
+      collapseAllQuickReplies,
+      hasActivePromptForAct,
       appendDawnDivider,
       appendReceiptCard,
       hasInviteMessage() {
@@ -1740,12 +1870,6 @@ async function init() {
     visitorCtrl: {
       getCount() {
         return lastVisitorCount;
-      },
-      setDisplay(numOrStr) {
-        renderVisitorDisplayOnly(numOrStr);
-      },
-      restore() {
-        renderVisitorNumber(lastVisitorCount);
       }
     },
     winampUiCtrl: {
@@ -1756,6 +1880,12 @@ async function init() {
       clearLcdOverride() {
         lcdOverride = null;
         if (winamp) renderWinampState(winamp.getState());
+      },
+      closeDrawer() {
+        if (els.winampDrawer && !els.winampDrawer.hidden) {
+          els.winampDrawer.hidden = true;
+          els.btnWinampDrawer?.setAttribute("aria-expanded", "false");
+        }
       }
     },
     onGuestbookRefresh: renderGuestbookEntries

@@ -47,8 +47,9 @@ Engage freely, deeply, and naturally with whatever topic the user brings up, whe
 
   const memories = [];
   if (cs.jayMemo) {
+    const albumTiming = cs.year2000 ? "this coming autumn" : "next autumn";
     memories.push(
-      `- You jotted down in your memo the name of a young singer, "Zhou Jielun (周杰伦)", who a visitor said will release a debut album next autumn (around Oct/Nov 2000). You have never heard him sing and know zero song titles or post-2000 works.`
+      `- You jotted down in your memo the name of a young singer, "Zhou Jielun (周杰伦)", who a visitor said will release a debut album ${albumTiming} (around Oct/Nov 2000). You have never heard him sing and know zero song titles or post-2000 works.`
     );
   }
   if (cs.heardCrosswire) {
@@ -77,8 +78,9 @@ export function buildChineseEraVoicePrompt(rawState = {}) {
 
   const extras = [];
   if (cs.jayMemo) {
+    const albumTiming = cs.year2000 ? "今年秋天" : "明年秋天";
     extras.push(
-      `- 已知备忘：草稿若提及已在备忘录记下新人歌手“周杰伦（明年秋天发首张专辑）”，请自然保留，但绝不可补充任何 2000 年后的歌名或作品信息。`
+      `- 已知备忘：草稿若提及已在备忘录记下新人歌手“周杰伦（${albumTiming}发首张专辑）”，请自然保留，但绝不可补充任何 2000 年后的歌名或作品信息。`
     );
   }
   if (cs.heardCrosswire) {
@@ -106,7 +108,8 @@ export function buildFallbackPrompt(rawState = {}) {
 
   const extras = [];
   if (cs.jayMemo) {
-    extras.push(`- 备忘录里记下了年轻歌手“周杰伦（明年秋天发首张专辑）”，但仍未听过他的歌、不知道任何作品名。`);
+    const albumTiming = cs.year2000 ? "今年秋天" : "明年秋天";
+    extras.push(`- 备忘录里记下了年轻歌手“周杰伦（${albumTiming}发首张专辑）”，但仍未听过他的歌、不知道任何作品名。`);
   }
   if (cs.heardCrosswire) {
     extras.push(`- 隐约记得今晚电话线曾短暂串过一段模糊声音，像是另一个在线程序，没听清名字就断了且本地没留记录。`);

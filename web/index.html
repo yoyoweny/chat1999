@@ -240,7 +240,7 @@
       <!-- 4b. Classic 1999 WebRing Navigation Bar -->
       <div class="bevel-out webring-bar">
         <span class="webring-side" id="btnRingPrev">&lt;&lt; 上一站点</span>
-        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042<span class="rift-dots" id="riftDots" aria-label="时光印记"><button type="button" class="rift-dot" data-rift="1" aria-label="时光印记 1"></button><button type="button" class="rift-dot" data-rift="2" aria-label="时光印记 2"></button><button type="button" class="rift-dot" data-rift="3" aria-label="时光印记 3"></button><button type="button" class="rift-dot" data-rift="4" aria-label="时光印记 4"></button><button type="button" class="rift-dot" data-rift="5" aria-label="时光印记 5"></button></span></span>
+        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042<span class="rift-dots" id="riftDots" aria-label="时光印记"><button type="button" class="rift-dot" data-rift="1" aria-label="时光印记 1"></button><button type="button" class="rift-dot" data-rift="2" aria-label="时光印记 2"></button><button type="button" class="rift-dot" data-rift="3" aria-label="时光印记 3"></button><button type="button" class="rift-dot" data-rift="4" aria-label="时光印记 4"></button></span></span>
         <span class="webring-side" id="btnRingNext">下一站点 &gt;&gt;</span>
       </div>
 
@@ -361,22 +361,19 @@
     </div>
   </dialog>
 
-  <!-- Mark #02: Track 99 Yellowed 1999 Record Shop Listening Note -->
+  <!-- Act #02: Track 99 Faded Cassette Tape Label -->
   <dialog class="rift02-dialog" id="rift02Dialog" aria-labelledby="rift02Title" closedby="any">
     <div class="rift02-paper">
       <div class="rift02-tape-strip">SIDE B · TRACK 99 · [??:??]</div>
-      <h2 class="rift02-title" id="rift02Title">投递邮戳：2026-12-22 → 1999-12-31 街角音像店</h2>
+      <h2 class="rift02-title" id="rift02Title">未知磁带 · 褪色标签</h2>
       <div class="rift02-lines" id="rift02Lines"></div>
-      <div class="rift02-memo" id="rift02Memo" hidden>
-        已记入备忘录：周杰伦（歌手，明年十月前后发行专辑）。届时我会留心收音机里有没有他的歌。
-      </div>
       <div class="rift02-actions">
-        <button type="button" class="btn-retro btn-xs" id="btnRift02Close">收好纸条</button>
+        <button type="button" class="btn-retro btn-xs" id="btnRift02Close">收好磁带</button>
       </div>
     </div>
   </dialog>
 
-  <!-- Mark #03: IE 5.0 Dial-up Lookup -> Nostalgic Old Web Page -->
+  <!-- Act #01: IE 5.0 Dial-up Congestion Notice (100% 1999 In-Universe) -->
   <dialog class="bevel-out rift03-dialog" id="rift03Dialog" aria-labelledby="rift03Title" closedby="any">
     <div class="win-titlebar rift03-titlebar">
       <span id="rift03Title">Microsoft Internet Explorer 5.0</span>
@@ -397,12 +394,12 @@
       <div class="rift03-404" id="rift03Error" hidden>
         <div class="rift03-404-head">
           <span class="rift03-404-icon" aria-hidden="true">i</span>
-          <h3>暂时无法打开该网页</h3>
+          <h3 id="rift03ErrorTitle">暂时无法连接到该站点</h3>
         </div>
-        <p class="rift03-404-desc">这页旧网址已经淡出在二十七年前的拨号时光里。</p>
+        <p class="rift03-404-desc" id="rift03ErrorDesc"></p>
         <hr class="rift03-hr" />
-        <div class="rift03-epitaph" id="rift03Epitaph"></div>
-        <p class="rift03-code">Internet Explorer 5.0 · 1999 旧网归档注记</p>
+        <ul class="rift03-tips" id="rift03Tips"></ul>
+        <p class="rift03-code" id="rift03Code">Internet Explorer 5.0 · 163/169 拨号线路提示</p>
       </div>
     </div>
     <div class="rift03-actions">
@@ -410,7 +407,7 @@
     </div>
   </dialog>
 
-  <!-- Mark #04: Outlook Express 99 Time Postbox (Letters to 1999) -->
+  <!-- Act #04: Outlook Express 99 Time Postbox (Letters to 1999) -->
   <dialog class="bevel-out rift04-mail-dialog" id="rift04MailDialog" aria-labelledby="rift04MailTitle" closedby="any">
     <div class="win-titlebar">
       <span id="rift04MailTitle">Outlook Express 5 — 寄往 1999 的信箱</span>
@@ -428,30 +425,20 @@
     </div>
     <div class="rift04-receipt" id="rift04Receipt" hidden>
       <div><strong>邮戳已盖（2026 → 1999）</strong></div>
-      <div>1999 年 12 月 31 日已经过去二十七年了，这封信暂时还寄不到那一天。</div>
-      <div>我们先替你好好收在信箱里，等零点钟声响起的时候，再试着捎过去。</div>
+      <div>这封信已替你好好收在 1999 年 12 月 31 日的收件箱里，等零点钟声响起，Chat1999 就会亲眼收到。</div>
     </div>
     <form class="rift04-compose-form" id="rift04ComposeForm">
-      <div class="rift04-compose-label">写一句寄往 1999 的话</div>
+      <div class="rift04-compose-label">✍️ 写一句留给 1999 年的话（零点钟声响起后，Chat1999 会亲眼收到）</div>
       <div class="rift04-compose-row">
         <input type="text" id="rift04Nick" class="bevel-field rift04-input-nick" placeholder="署名（可选）" maxlength="16" />
         <input type="text" id="rift04Text" class="bevel-field rift04-input-text" placeholder="想对 1999 年最后一晚说的话……" maxlength="108" />
-        <button type="submit" class="btn-retro btn-xs" id="btnRift04Submit">寄出</button>
+        <button type="submit" class="btn-retro btn-xs rift04-compose-submit" id="btnRift04Submit">盖章寄出</button>
       </div>
-      <span class="rift04-compose-status" id="rift04ComposeStatus"></span>
+      <div class="rift04-footer-row">
+        <span class="rift04-compose-status" id="rift04ComposeStatus"></span>
+        <button type="button" class="btn-retro btn-xs" id="btnRift04Done">合上信箱，回到对话</button>
+      </div>
     </form>
-  </dialog>
-
-  <!-- Mark #05: Warm Late-Night Radio Reflection Letter Paper -->
-  <dialog class="rift05-reflect-dialog" id="rift05ReflectDialog" aria-labelledby="rift05ReflectTitle">
-    <div class="rift05-paper">
-      <h2 class="rift05-reflect-title" id="rift05ReflectTitle">深夜里的回望 · 1999-12-31</h2>
-      <div class="rift05-reflect-lines" id="rift05ReflectLines"></div>
-      <div class="rift05-reflect-actions" id="rift05ReflectActions" hidden>
-        <button type="button" class="btn-retro" id="btnRift05Stay1999">在 1999 多坐一会儿</button>
-        <button type="button" class="btn-retro" id="btnRift05Back2026">回到 2026</button>
-      </div>
-    </div>
   </dialog>
 
   <!-- Peripheral Nostalgia Easter Egg: 163/169 Dial-up Billing Toast -->

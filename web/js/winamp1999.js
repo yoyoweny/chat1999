@@ -253,6 +253,8 @@ export function createWinampPlayer({ onStateChange } = {}) {
   let riftHumGain = null;
   let tapeAmbNode = null;
   let tapeAmbGain = null;
+  let tapeSnippetNodes = [];
+  let tapeDuckedBgm = false;
   let lastTypeTickAt = 0;
   let lastCounterTickAt = 0;
 
@@ -1140,44 +1142,134 @@ export function createWinampPlayer({ onStateChange } = {}) {
   }
 
   function startTapeAmbient() {
-    if (tapeAmbNode || volume <= 0) return;
+    if (volume <= 0) return;
     const audioCtx = ensureContext();
-    if (!audioCtx || !noiseBuffer) return;
+    if (!audioCtx) return;
+
     const now = audioCtx.currentTime;
-    const src = audioCtx.createBufferSource();
-    src.buffer = noiseBuffer;
-    src.loop = true;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 2300;
-    bp.Q.value = 0.9;
-    const g = audioCtx.createGain();
-    const target = Math.max(0.006, volume * 0.03);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(target, now + 0.45);
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(audioCtx.destination);
-    src.start(now);
-    tapeAmbNode = src;
-    tapeAmbGain = g;
+    // Gently duck active BGM while the faint cassette motif plays
+    if (playing && masterGain && !tapeDuckedBgm) {
+      tapeDuckedBgm = true;
+      try {
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value || 0.0001), now);
+        masterGain.gain.setTargetAtTime(Math.max(0.0001, volume * 0.09), now, 0.14);
+      } catch {}
+    }
+
+    if (!tapeAmbNode && noiseBuffer) {
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 2300;
+        bp.Q.value = 0.9;
+        const g = audioCtx.createGain();
+        const target = Math.max(0.006, volume * 0.03);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(target, now + 0.45);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(audioCtx.destination);
+        src.start(now);
+        tapeAmbNode = src;
+        tapeAmbGain = g;
+      } catch {}
+    }
+
+    // Play a warm ~3.6s lo-fi nostalgic electric-piano snippet (100% original motif)
+    while (tapeSnippetNodes.length) {
+      const oldOsc = tapeSnippetNodes.pop();
+      try { oldOsc.stop(); } catch {}
+    }
+    try {
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1350;
+      lp.Q.value = 0.8;
+      lp.connect(audioCtx.destination);
+
+      const motif = [
+        ["E4", 0.35, 0.55],
+        ["G4", 0.8, 0.45],
+        ["B4", 1.2, 0.55],
+        ["C5", 1.65, 0.7],
+        ["A4", 2.2, 0.45],
+        ["G4", 2.6, 0.45],
+        ["E4", 3.0, 0.85]
+      ];
+      const baseVol = Math.max(0.012, volume * 0.075);
+      for (const [note, off, dur] of motif) {
+        const freq = noteToFreq(note);
+        if (!freq) continue;
+        const t0 = now + off;
+        const o1 = audioCtx.createOscillator();
+        const o2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o1.type = "sine";
+        o2.type = "triangle";
+        o1.frequency.setValueAtTime(freq, t0);
+        o2.frequency.setValueAtTime(freq, t0);
+        o1.detune.value = -7;
+        o2.detune.value = 7;
+
+        const g2 = audioCtx.createGain();
+        g2.gain.value = 0.25;
+
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(baseVol, t0 + 0.028);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0004, baseVol * 0.35), t0 + dur * 0.55);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.14);
+
+        o1.connect(g);
+        o2.connect(g2);
+        g2.connect(g);
+        g.connect(lp);
+
+        o1.start(t0);
+        o2.start(t0);
+        o1.stop(t0 + dur + 0.18);
+        o2.stop(t0 + dur + 0.18);
+        tapeSnippetNodes.push(o1, o2);
+      }
+    } catch {}
   }
 
   function stopTapeAmbient() {
-    if (!tapeAmbNode || !ctx) return;
+    if (!ctx) return;
+    if (!tapeAmbNode && !tapeSnippetNodes.length && !tapeDuckedBgm) return;
     const oldSrc = tapeAmbNode;
     const oldGain = tapeAmbGain;
     tapeAmbNode = null;
     tapeAmbGain = null;
     const now = ctx.currentTime;
-    try {
-      oldGain?.gain.cancelScheduledValues(now);
-      oldGain?.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value || 0.0001), now);
-      oldGain?.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-    } catch {}
-    setTimeout(() => {
-      try { oldSrc?.stop(); } catch {}
-    }, 360);
+    if (oldGain) {
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value || 0.0001), now);
+        oldGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      } catch {}
+    }
+    if (oldSrc) {
+      setTimeout(() => {
+        try { oldSrc.stop(); } catch {}
+      }, 360);
+    }
+    while (tapeSnippetNodes.length) {
+      const osc = tapeSnippetNodes.pop();
+      try { osc.stop(); } catch {}
+    }
+    if (tapeDuckedBgm) {
+      tapeDuckedBgm = false;
+      if (playing && masterGain && !riftActive) {
+        try {
+          masterGain.gain.cancelScheduledValues(now);
+          masterGain.gain.setTargetAtTime(Math.max(0.0001, volume * 0.42), now, 0.12);
+        } catch {}
+      }
+    }
   }
 
   function playDialLookupHum() {

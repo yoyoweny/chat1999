@@ -757,7 +757,7 @@ dialog::backdrop {
   color: #9be8b8;
 }
 
-/* 5 tiny almost-invisible clickable pixel progress dots right of #042 */
+/* 4 tiny almost-invisible clickable pixel progress dots right of #042 */
 .rift-dots {
   display: inline-flex;
   align-items: center;
@@ -996,6 +996,19 @@ dialog::backdrop {
   gap: 13px;
   font-size: 14px;
   line-height: 1.72;
+  cursor: pointer;
+}
+
+.rift01-viewport details,
+.rift01-viewport button,
+.rift01-viewport a {
+  cursor: auto;
+}
+
+.rift01-viewport summary,
+.rift01-viewport button,
+.rift01-viewport a {
+  cursor: pointer;
 }
 
 .r01-msg {
@@ -1171,7 +1184,7 @@ dialog::backdrop {
   font-size: 14px;
   line-height: 1.75;
   color: #261e12;
-  min-height: 120px;
+  min-height: 56px;
 }
 
 .rift02-line {
@@ -1329,14 +1342,16 @@ dialog::backdrop {
   margin: 10px 0;
 }
 
-.rift03-epitaph {
-  font-family: "SimSun", "Songti SC", serif;
-  font-size: 14px;
-  line-height: 1.78;
-  color: #202d3a;
-  background: #fbfaf2;
-  padding: 10px 12px;
-  border-left: 3px solid #6b7d8e;
+.rift03-tips {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #333333;
+}
+
+.rift03-tips li + li {
+  margin-top: 3px;
 }
 
 .rift03-code {
@@ -1470,116 +1485,70 @@ dialog::backdrop {
 .rift04-compose-form {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 6px 3px 5px;
-  border-top: 1px solid var(--shadow);
-  margin-top: 3px;
+  gap: 6px;
+  padding: 9px 10px 8px;
+  background: #fffbf0;
+  border: 1px solid #b5955a;
+  border-left: 3px solid #9d5b2b;
+  margin: 5px 2px 3px;
 }
 
 .rift04-compose-label {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: bold;
-  color: var(--navy);
+  color: #5a3010;
 }
 
 .rift04-compose-row {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .rift04-input-nick {
-  width: 104px;
+  width: 108px;
   border: none;
-  padding: 4px 6px;
+  padding: 5px 7px;
   background: #ffffff;
   font-family: "SimSun", serif;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .rift04-input-text {
   flex: 1;
   min-width: 180px;
   border: none;
-  padding: 4px 6px;
+  padding: 5px 7px;
   background: #ffffff;
   font-family: "SimSun", serif;
-  font-size: 12px;
+  font-size: 12.5px;
+}
+
+.rift04-compose-submit {
+  font-weight: bold;
+  padding: 4px 11px;
+  background: #efe2bd;
+  color: #2b1d04;
+}
+
+.rift04-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 24px;
 }
 
 .rift04-compose-status {
   font-size: 12px;
   color: #2f6b3e;
+  flex: 1;
+  min-width: 160px;
 }
 
 .rift04-compose-status.is-error {
   color: #a82020;
-}
-
-/* Mark #05: Warm Late-Night Radio Reflection Letter Paper */
-.rift05-reflect-dialog {
-  width: min(500px, calc(100vw - 24px));
-  padding: 0;
-  border: 1px solid #9e8c6c;
-  background: #f8f1e1;
-  color: #23201b;
-  margin: auto;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
-}
-
-.rift05-reflect-dialog::backdrop {
-  background: rgba(16, 18, 24, 0.62);
-}
-
-.rift05-paper {
-  padding: 24px 24px 20px;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(140, 120, 88, 0.08) 0 1px,
-      transparent 1px 28px
-    ),
-    #f8f1e1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.rift05-reflect-title {
-  margin: 0;
-  font-family: "SimSun", "Songti SC", serif;
-  font-size: 13.5px;
-  color: #1e3b5c;
-  letter-spacing: 0.5px;
-  border-bottom: 1px solid #cbbba0;
-  padding-bottom: 6px;
-}
-
-.rift05-reflect-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-family: "SimSun", "Songti SC", serif;
-  font-size: 14.5px;
-  line-height: 1.82;
-  color: #241f18;
-  min-height: 135px;
-}
-
-.rift05-reflect-line {
-  margin: 0;
-}
-
-.rift05-reflect-actions {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-top: 6px;
-}
-
-.rift05-reflect-actions[hidden] {
-  display: none;
 }
 
 /* Guestbook time-slipped 2026 entry & 2000-01-01 receipts */
@@ -1843,6 +1812,52 @@ dialog::backdrop {
   color: var(--shadow);
 }
 
+.crossing-witnessed-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-family: "SimSun", serif;
+  color: #3d6347;
+  background: #eef6ef;
+  border: 1px dashed #8cb898;
+}
+
+.quick-reply-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-reply-btn {
+  background: #f7f4e8;
+  color: #173252;
+  font-family: "SimSun", "Tahoma", serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 5px 10px;
+  min-height: 28px;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.quick-reply-btn:hover {
+  background: #eef4ff;
+}
+
+.quick-reply-btn:focus-visible {
+  outline: 2px solid #000080;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .quick-reply-btn {
+    min-height: 36px;
+    padding: 7px 11px;
+  }
+}
+
 .chat-dawn-divider {
   flex-shrink: 0;
   text-align: center;
@@ -1925,6 +1940,17 @@ dialog::backdrop {
 .receipt-val-num {
   color: #1f2b38;
   font-family: "Courier New", "SimSun", monospace;
+}
+
+.receipt-quote {
+  margin-top: 2px;
+  padding: 5px 8px;
+  background: rgba(255, 250, 236, 0.72);
+  border-left: 2px solid #a67c52;
+  color: #5b3b1e;
+  font-family: "SimSun", "Songti SC", serif;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .receipt-motto {
@@ -2028,7 +2054,6 @@ dialog::backdrop {
 .rift02-dialog button:focus-visible,
 .rift03-dialog button:focus-visible,
 .rift04-mail-dialog button:focus-visible,
-.rift05-reflect-dialog button:focus-visible,
 .dial-billing-toast button:focus-visible,
 .calendar-slip-dialog button:focus-visible,
 .webring-note-dialog button:focus-visible,
@@ -2731,7 +2756,53 @@ dialog::backdrop {
     transform: rotate(-10deg) scale(0.76);
     transform-origin: bottom right;
   }
-  .chat-dawn-divider {
+  .crossing-witnessed-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-family: "SimSun", serif;
+  color: #3d6347;
+  background: #eef6ef;
+  border: 1px dashed #8cb898;
+}
+
+.quick-reply-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-reply-btn {
+  background: #f7f4e8;
+  color: #173252;
+  font-family: "SimSun", "Tahoma", serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 5px 10px;
+  min-height: 28px;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.quick-reply-btn:hover {
+  background: #eef4ff;
+}
+
+.quick-reply-btn:focus-visible {
+  outline: 2px solid #000080;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .quick-reply-btn {
+    min-height: 36px;
+    padding: 7px 11px;
+  }
+}
+
+.chat-dawn-divider {
     font-size: 11px;
     letter-spacing: 0.2px;
   }
