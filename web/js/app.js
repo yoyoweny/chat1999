@@ -92,6 +92,8 @@ const state = {
 const els = {
   snowCanvas: document.getElementById("snowCanvas"),
   btnSnow: document.getElementById("btnSnow"),
+  dawnHeaderLinks: document.getElementById("dawnHeaderLinks"),
+  btnViewReceipt: document.getElementById("btnViewReceipt"),
   btnReturn1999: document.getElementById("btnReturn1999"),
   verBadge: document.getElementById("verBadge"),
   marqueeA: document.getElementById("marqueeA"),
@@ -751,8 +753,14 @@ function buildReceiptCardNode(meta = {}) {
   hint.hidden = true;
 
   saveBtn.addEventListener("click", () => {
-    const ok = rifts?.exportReceiptPng?.(meta);
-    hint.textContent = ok ? "已导出高清 PNG 回执，快去晒图报到吧。" : "导出失败，可尝试直接截图保存。";
+    const res = rifts?.exportReceiptPng?.(meta);
+    if (res === "preview") {
+      hint.textContent = "已打开高清回执图，长按图片即可保存到相册。";
+    } else if (res === "downloaded" || res === true) {
+      hint.textContent = "已导出高清 PNG 回执，快去晒图报到吧。";
+    } else {
+      hint.textContent = "导出失败，可尝试直接截图保存。";
+    }
     hint.hidden = false;
   });
 
@@ -950,6 +958,12 @@ function appendReceiptCard(meta) {
   renderHistoryPane();
 }
 
+function getIdleStatusText() {
+  return year2000Mode
+    ? "● 主机已联机 · 公元 2000 年 1 月 1 日清晨"
+    : "● 主机已联机 · 知识库更新至 1999-12-31";
+}
+
 function renderTranscript() {
   if (activeLocalStream) {
     const cb = activeLocalStream;
@@ -1020,7 +1034,7 @@ function startNewSession() {
     state.historyOpen = true;
   }
   persistSessions();
-  els.statusText.textContent = "● 主机已联机 · 知识库更新至 1999-12-31";
+  els.statusText.textContent = getIdleStatusText();
   renderAll();
   els.chatInput.focus();
 }
@@ -1099,7 +1113,13 @@ async function sendMessage() {
         history: sess.messages
           .slice(0, -1)
           .filter((m) => !m.localOnly && (m.role === "user" || m.role === "assistant"))
-          .slice(-16)
+          .slice(-16),
+        clientState: rifts?.getClientState?.() || {
+          jayMemo: false,
+          heardCrosswire: false,
+          year2000: false,
+          hasLetters: false
+        }
       })
     });
     const data = await res.json();
@@ -1113,7 +1133,7 @@ async function sendMessage() {
     });
     sess.updatedAt = Date.now();
     persistSessions();
-    els.statusText.textContent = "● 主机已联机 · 知识库更新至 1999-12-31";
+    els.statusText.textContent = getIdleStatusText();
     winamp?.playReplyChime();
     rifts?.onChatReply?.(text);
   } catch (err) {
@@ -1165,8 +1185,9 @@ async function shareChat() {
     setTimeout(() => {
       els.btnShare.textContent = origLabel;
       els.btnShare.disabled = state.busy || getShareableMessages().length === 0;
-      if (!state.busy && els.statusText.textContent !== "● 主机已联机 · 知识库更新至 1999-12-31") {
-        els.statusText.textContent = "● 主机已联机 · 知识库更新至 1999-12-31";
+      const idleStatus = getIdleStatusText();
+      if (!state.busy && els.statusText.textContent !== idleStatus) {
+        els.statusText.textContent = idleStatus;
       }
     }, 2000);
   }
@@ -1241,8 +1262,10 @@ function renderGuestbookEntries(entries) {
   }
 
   if (list.length === 0 && !disp.year2000) {
-    els.gbEntries.textContent = "留言簿暂无记录，快来抢沙发迎接 2000 千禧年！";
-    return;
+    const emptyRow = document.createElement("div");
+    emptyRow.className = "gb-row gb-empty-hint";
+    emptyRow.textContent = "留言簿暂无记录，快来抢沙发迎接 2000 千禧年！";
+    els.gbEntries.appendChild(emptyRow);
   }
   for (const row of list) {
     const div = document.createElement("div");
@@ -1284,7 +1307,7 @@ function renderGuestbookEntries(entries) {
   slip.append(slipNick, slipMood, slipText, slipTime);
   slip.addEventListener("click", () => rifts?.triggerRift04?.());
   const offset = disp.year2000 ? (disp.userLastLetter?.text ? 4 : 3) : 2;
-  const insertAt = Math.min(offset, els.gbEntries.children.length);
+  const insertAt = Math.min(offset, 4, els.gbEntries.children.length);
   els.gbEntries.insertBefore(slip, els.gbEntries.children[insertAt] || null);
 }
 
@@ -1439,6 +1462,10 @@ function bindEvents() {
   els.btnSnow.addEventListener("click", () => {
     state.snowOn = !state.snowOn;
     els.btnSnow.setAttribute("aria-pressed", String(state.snowOn));
+  });
+
+  els.btnViewReceipt?.addEventListener("click", () => {
+    rifts?.openReceiptPreview?.();
   });
 
   els.btnReturn1999?.addEventListener("click", () => {
@@ -1599,12 +1626,15 @@ async function init() {
         const active = Boolean(on);
         document.documentElement.classList.toggle("year-2000-dawn", active);
         document.body.classList.toggle("year-2000-dawn", active);
-        if (els.btnReturn1999) els.btnReturn1999.hidden = !active;
+        if (els.dawnHeaderLinks) els.dawnHeaderLinks.hidden = !active;
         if (els.verBadge) els.verBadge.textContent = active ? VER_2000 : VER_1999;
         const mText = active ? MARQUEE_2000 : MARQUEE_1999;
         if (els.marqueeA) els.marqueeA.textContent = mText;
         if (els.marqueeB) els.marqueeB.textContent = mText;
         snowDawnMode = active;
+        if (!state.busy && els.statusText) {
+          els.statusText.textContent = getIdleStatusText();
+        }
       }
     },
     chatCtrl: {

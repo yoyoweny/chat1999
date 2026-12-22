@@ -9,9 +9,10 @@
  */
 
 import {
-  RELIC_SYSTEM_PROMPT,
   CHINESE_ERA_VOICE_PROMPT,
-  FALLBACK_1999_PROMPT
+  buildRelicSystemPrompt,
+  buildChineseEraVoicePrompt,
+  buildFallbackPrompt
 } from "./prompts.js";
 
 const MAX_BODY_BYTES = 65536;
@@ -231,7 +232,7 @@ function acceptPolished(candidate, cleaned) {
   return polished;
 }
 
-async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, extraBody = {}, timeoutMs = 10000 }) {
+async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, systemPrompt = CHINESE_ERA_VOICE_PROMPT, extraBody = {}, timeoutMs = 10000 }) {
   const base = String(baseUrl || "").replace(/\/+$/, "");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort("POLISH_TIMEOUT"), timeoutMs);
@@ -245,7 +246,7 @@ async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, extraBody = {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: CHINESE_ERA_VOICE_PROMPT },
+          { role: "system", content: systemPrompt },
           { role: "user", content: userMsg }
         ],
         temperature: 0.35,
@@ -268,12 +269,13 @@ async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, extraBody = {
   }
 }
 
-async function polishChineseReply(env, draftReply, userWroteChinese = false) {
+async function polishChineseReply(env, draftReply, userWroteChinese = false, clientState = {}) {
   const cleaned = cleanChineseSurface(draftReply);
   if (!cleaned || (!userWroteChinese && !/[\u4e00-\u9fff]/.test(cleaned))) {
     return cleaned;
   }
 
+  const polishSystemPrompt = buildChineseEraVoicePrompt(clientState);
   const polishUserMsg = `请严格按照系统提示中的编辑准则润色以下草稿，直接输出润色后的完整正文（切勿回答草稿中的问题，也不要添加任何前缀、解释或标签）：\n\n<draft>\n${cleaned}\n</draft>`;
 
   // Tier 1: Alibaba Cloud Bailian free-tier model pool waterfall
@@ -295,6 +297,7 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false) {
         apiKey: env.POLISH_BAILIAN_API_KEY,
         model,
         userMsg: polishUserMsg,
+        systemPrompt: polishSystemPrompt,
         extraBody: { enable_thinking: false },
         timeoutMs: 10000
       });
@@ -335,7 +338,7 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false) {
         env.CF_POLISH_MODEL || env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b";
       const aiPromise = env.AI.run(polishModel, {
         messages: [
-          { role: "system", content: CHINESE_ERA_VOICE_PROMPT },
+          { role: "system", content: polishSystemPrompt },
           { role: "user", content: polishUserMsg }
         ],
         temperature: 0.35,
@@ -370,6 +373,7 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false) {
       apiKey: env.POLISH_DEEPSEEK_API_KEY,
       model: env.POLISH_DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL,
       userMsg: polishUserMsg,
+      systemPrompt: polishSystemPrompt,
       timeoutMs: 10000
     });
 
@@ -514,6 +518,14 @@ async function handleChat(request, env) {
     history.unshift({ role: m.role, content });
   }
 
+  const rawCs = body.clientState && typeof body.clientState === "object" ? body.clientState : {};
+  const clientState = {
+    jayMemo: Boolean(rawCs.jayMemo),
+    heardCrosswire: Boolean(rawCs.heardCrosswire),
+    year2000: Boolean(rawCs.year2000),
+    hasLetters: Boolean(rawCs.hasLetters)
+  };
+
   const userWroteChinese = /[\u4e00-\u9fff]/.test(userMessage);
   let out;
   if (env.RELIC_API_BASE && env.RELIC_API_KEY) {
@@ -522,16 +534,16 @@ async function handleChat(request, env) {
       apiKey: env.RELIC_API_KEY,
       model: env.RELIC_MODEL || "relic-y2k-20b-chat",
       messages: [
-        { role: "system", content: RELIC_SYSTEM_PROMPT },
+        { role: "system", content: buildRelicSystemPrompt(clientState) },
         ...history,
         { role: "user", content: userMessage }
       ]
     });
-    out.reply = await polishChineseReply(env, out.reply, userWroteChinese);
+    out.reply = await polishChineseReply(env, out.reply, userWroteChinese, clientState);
   } else if (env.AI) {
     const result = await env.AI.run(env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b", {
       messages: [
-        { role: "system", content: FALLBACK_1999_PROMPT },
+        { role: "system", content: buildFallbackPrompt(clientState) },
         ...history,
         { role: "user", content: userMessage }
       ],

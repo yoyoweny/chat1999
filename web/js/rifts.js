@@ -152,6 +152,14 @@ const RIFT03_DISPLAY_NAMES = {
   "高能软件站": "嬴政天下"
 };
 
+const RIFT_HINT_TEXTS = {
+  1: "左上角那台小电脑图标里，好像写着这台机器的来历；多点几下右上角的倒计时，似乎也会发生什么。",
+  2: "Winamp 唱片架拉到最底下，好像多出了一首没写时长的曲子。",
+  3: "页面底下那些 1999 年的老网站名字，你试着点开过吗？",
+  4: "页面最底下的站长信箱，或者访客留言簿里日期不对劲的那一条，好像藏着从很远地方寄来的信。",
+  5: "最底下的访客计数器数字，或是页面顶上的公历日期，多轻点几下好像能让时间慢下来。"
+};
+
 const MIDNIGHT_INVITE_TEXT = [
   "刚才听见唱片架里不知哪来的歌，看到你翻过的旧网址，好像还隐约收到了从很远的时间之外捎来的信。",
   "我这边的钟，已经停在零点前最后五秒了。",
@@ -365,7 +373,15 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     midnightDawnGlow: document.getElementById("midnightDawnGlow"),
     midnightCaption: document.getElementById("midnightCaption"),
     midnightLed: document.getElementById("midnightLed"),
-    midnightSub: document.getElementById("midnightSub")
+    midnightSub: document.getElementById("midnightSub"),
+
+    // V4.5 Mobile/Revisit Receipt Image Preview
+    receiptPreviewDialog: document.getElementById("receiptPreviewDialog"),
+    receiptPreviewImg: document.getElementById("receiptPreviewImg"),
+    receiptPreviewTip: document.getElementById("receiptPreviewTip"),
+    btnReceiptPreviewClose: document.getElementById("btnReceiptPreviewClose"),
+    btnReceiptPreviewDownload: document.getElementById("btnReceiptPreviewDownload"),
+    btnReceiptPreviewOk: document.getElementById("btnReceiptPreviewOk")
   };
 
   let pendingWhisper = null;
@@ -374,6 +390,8 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   let pendingPostTimer = 0;
   let finaleActive = false;
   let lastRift03SiteKey = "榕树下文学";
+  let lastHintAt = 0;
+  let lastPreviewReceipt = null;
   let sysPropsTimers = [];
   let sysPropsOpenCall = false;
   let r1Timers = [];
@@ -1361,7 +1379,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       .catch(() => fallbackNo());
   }
 
-  function exportReceiptPng(meta = {}) {
+  function renderReceiptCanvas(meta = {}) {
     const crossingNo = Math.max(1, Number(meta?.crossingNo || progress.crossingNo || 1));
     const padded = String(crossingNo).padStart(5, "0");
     try {
@@ -1369,7 +1387,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       canvas.width = 960;
       canvas.height = 580;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return false;
+      if (!ctx) return null;
 
       // Aged paper background
       ctx.fillStyle = "#f8f1dc";
@@ -1479,28 +1497,74 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       ctx.restore();
 
       const filename = `Chat1999_千禧零点见证回执_${padded}.png`;
+      const dataUrl = canvas.toDataURL("image/png");
+      return { canvas, dataUrl, filename, crossingNo };
+    } catch {
+      return null;
+    }
+  }
+
+  function downloadReceiptCanvas(rendered) {
+    if (!rendered?.canvas) return false;
+    try {
       const triggerDownload = (href, revoke = false) => {
         const a = document.createElement("a");
         a.href = href;
-        a.download = filename;
+        a.download = rendered.filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
         if (revoke) setTimeout(() => URL.revokeObjectURL(href), 2000);
       };
 
-      if (typeof canvas.toBlob === "function") {
-        canvas.toBlob((blob) => {
+      if (typeof rendered.canvas.toBlob === "function") {
+        rendered.canvas.toBlob((blob) => {
           if (blob) triggerDownload(URL.createObjectURL(blob), true);
-          else triggerDownload(canvas.toDataURL("image/png"), false);
+          else triggerDownload(rendered.dataUrl || rendered.canvas.toDataURL("image/png"), false);
         }, "image/png");
       } else {
-        triggerDownload(canvas.toDataURL("image/png"), false);
+        triggerDownload(rendered.dataUrl || rendered.canvas.toDataURL("image/png"), false);
       }
       return true;
     } catch {
       return false;
     }
+  }
+
+  async function openReceiptPreview(meta = null) {
+    if (isUiBusy() || !els.receiptPreviewDialog || !els.receiptPreviewImg) return false;
+    cancelPendingFinaleTimer();
+    const crossingNo =
+      meta?.crossingNo ||
+      progress.crossingNo ||
+      (await fetchCrossingNumber());
+    const effectiveMeta = {
+      crossingNo,
+      hasUserLetter: meta?.hasUserLetter ?? Boolean(progress.userLastLetter?.text),
+      userLetterSnippet: meta?.userLetterSnippet ?? (progress.userLastLetter?.text || "")
+    };
+    const rendered = renderReceiptCanvas(effectiveMeta);
+    if (!rendered) return false;
+    lastPreviewReceipt = rendered;
+    els.receiptPreviewImg.src = rendered.dataUrl;
+    winamp?.playPaperRustle?.();
+    els.receiptPreviewDialog.showModal();
+    return true;
+  }
+
+  function exportReceiptPng(meta = {}) {
+    const rendered = renderReceiptCanvas(meta);
+    if (!rendered) return false;
+    const isMobile =
+      window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 768;
+    if (isMobile && els.receiptPreviewDialog && els.receiptPreviewImg) {
+      lastPreviewReceipt = rendered;
+      els.receiptPreviewImg.src = rendered.dataUrl;
+      winamp?.playPaperRustle?.();
+      if (!els.receiptPreviewDialog.open) els.receiptPreviewDialog.showModal();
+      return "preview";
+    }
+    return downloadReceiptCanvas(rendered) ? "downloaded" : false;
   }
 
   function buildDawnLetterText() {
@@ -1647,11 +1711,37 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   els.gregorianDate?.addEventListener("dblclick", triggerRift05);
   els.linkMailWebmaster?.addEventListener("click", triggerRift04);
   els.modemSpeedTrigger?.addEventListener("click", () => triggerDialBilling(false));
-  els.riftDots?.addEventListener("click", () => {
-    if (progress.unlocked.size >= 5 && !isUiBusy()) {
+  els.btnReceiptPreviewClose?.addEventListener("click", () => els.receiptPreviewDialog?.close());
+  els.btnReceiptPreviewOk?.addEventListener("click", () => els.receiptPreviewDialog?.close());
+  els.btnReceiptPreviewDownload?.addEventListener("click", () => {
+    downloadReceiptCanvas(lastPreviewReceipt);
+  });
+  els.receiptPreviewDialog?.addEventListener("close", maybeRunPendingFinale);
+
+  els.riftDots?.addEventListener("click", (e) => {
+    if (isUiBusy()) return;
+    if (progress.unlocked.size >= 5) {
       cancelPendingFinaleTimer();
       startCrossingCeremony();
+      return;
     }
+    const now = performance.now();
+    if (now - lastHintAt < 1800) return;
+    const dotBtn = e.target?.closest?.(".rift-dot");
+    const clickedId = Number(dotBtn?.dataset?.rift || 0);
+    const targetId =
+      clickedId >= 1 && clickedId <= 5 && !progress.unlocked.has(clickedId)
+        ? clickedId
+        : [1, 2, 3, 4, 5].find((n) => !progress.unlocked.has(n));
+    const hintText = targetId ? RIFT_HINT_TEXTS[targetId] : "";
+    if (!hintText) return;
+    lastHintAt = now;
+    chatCtrl?.scrollToInviteOrChat?.();
+    chatCtrl?.appendLocalChatNote?.(hintText, {
+      kind: "rift-hint",
+      charMs: 32,
+      withChime: true
+    });
   });
 
   installClosedByLightDismissFallback();
@@ -1666,8 +1756,17 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     startCrossingCeremony,
     switchTo1999,
     exportReceiptPng,
+    openReceiptPreview,
     isCeremonyActive() {
       return finaleActive;
+    },
+    getClientState() {
+      return {
+        jayMemo: Boolean(progress.jayMemo || progress.unlocked.has(2)),
+        heardCrosswire: Boolean(progress.unlocked.has(1)),
+        year2000: Boolean(progress.year2000),
+        hasLetters: Boolean(progress.unlocked.has(4) || progress.userLastLetter?.text)
+      };
     },
     getDisplayState() {
       return {

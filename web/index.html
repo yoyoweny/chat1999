@@ -54,7 +54,10 @@
             <span class="y2k-tag" id="y2kTag">千禧年倒计时</span>
             <span class="y2k-digits" id="y2kLiveTimer">02:14:59</span>
           </div>
-          <button type="button" id="btnReturn1999" class="btn-retro btn-xs return-1999-btn" hidden>[ 回到 1999 ]</button>
+          <div class="dawn-header-links" id="dawnHeaderLinks" hidden>
+            <button type="button" id="btnViewReceipt" class="btn-retro btn-xs dawn-mini-btn">[ 见证回执 ]</button>
+            <button type="button" id="btnReturn1999" class="btn-retro btn-xs return-1999-btn">[ 回到 1999 ]</button>
+          </div>
           <button
             type="button"
             id="btnSnow"
@@ -237,7 +240,7 @@
       <!-- 4b. Classic 1999 WebRing Navigation Bar -->
       <div class="bevel-out webring-bar">
         <span class="webring-side" id="btnRingPrev">&lt;&lt; 上一站点</span>
-        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042<span class="rift-dots" id="riftDots" aria-hidden="true"><span class="rift-dot" data-rift="1"></span><span class="rift-dot" data-rift="2"></span><span class="rift-dot" data-rift="3"></span><span class="rift-dot" data-rift="4"></span><span class="rift-dot" data-rift="5"></span></span></span>
+        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042<span class="rift-dots" id="riftDots" aria-label="时光印记"><button type="button" class="rift-dot" data-rift="1" aria-label="时光印记 1"></button><button type="button" class="rift-dot" data-rift="2" aria-label="时光印记 2"></button><button type="button" class="rift-dot" data-rift="3" aria-label="时光印记 3"></button><button type="button" class="rift-dot" data-rift="4" aria-label="时光印记 4"></button><button type="button" class="rift-dot" data-rift="5" aria-label="时光印记 5"></button></span></span>
         <span class="webring-side" id="btnRingNext">下一站点 &gt;&gt;</span>
       </div>
 
@@ -306,7 +309,7 @@
       </div>
 
       <div class="colophon-1999">
-        建议使用 56K Modem (163/169) 拨号连接 · 最佳显示分辨率 800×600 · 站长信箱：<a id="linkMailWebmaster">webmaster@chat1999</a> · Copyright &copy; 1999 All Rights Reserved
+        建议使用 56K Modem (163/169) 拨号连接 · 最佳显示分辨率 800×600 · 站长信箱：<a id="linkMailWebmaster" class="mail-webmaster-link"><span aria-hidden="true">✉</span> webmaster@chat1999</a> · Copyright &copy; 1999 All Rights Reserved
       </div>
     </footer>
   </div>
@@ -501,6 +504,22 @@
       <div class="midnight-sub" id="midnightSub" hidden>新世纪到了 · 晨安</div>
     </div>
   </div>
+
+  <!-- V4.5 Mobile/Revisit High-Res Receipt Image Preview (Long-press to save) -->
+  <dialog class="bevel-out receipt-preview-dialog" id="receiptPreviewDialog" aria-labelledby="receiptPreviewTitle" closedby="any">
+    <div class="win-titlebar">
+      <span id="receiptPreviewTitle">千禧零点跨年见证回执</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnReceiptPreviewClose" aria-label="关闭回执预览">✕</button>
+    </div>
+    <div class="receipt-preview-body">
+      <img id="receiptPreviewImg" class="receipt-preview-img" alt="Chat1999 千禧零点跨年见证回执" />
+      <p class="receipt-preview-tip" id="receiptPreviewTip">手机端可直接长按上方图片保存到相册，晒进评论区报到</p>
+    </div>
+    <div class="receipt-preview-actions">
+      <button type="button" class="btn-retro btn-xs" id="btnReceiptPreviewDownload">下载高清 PNG</button>
+      <button type="button" class="btn-retro btn-xs" id="btnReceiptPreviewOk">关闭</button>
+    </div>
+  </dialog>
 
   <script type="module" src="/js/app.js"></script>
 </body>
