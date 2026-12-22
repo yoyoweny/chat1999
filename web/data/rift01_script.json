@@ -1,0 +1,126 @@
+{
+  "version": 5,
+  "id": "rift-01",
+  "title": "未知串音信道",
+  "remoteDate": "2026-12-22",
+  "revealYearAtTurn": 8,
+  "disconnectReason": "远端载波中断（56.0 Kbps）",
+  "afterNote": "刚才好像和谁聊了很久……可翻遍本地记录，找不到对方的名字。",
+  "turns": [
+    {
+      "side": "2026",
+      "signal": 94,
+      "thinkMs": 0,
+      "breathMs": 420,
+      "gapAfterMs": 650,
+      "content": "喂？这条测试线路接通了？",
+      "thinking": ""
+    },
+    {
+      "side": "1999",
+      "signal": 92,
+      "thinkMs": 1100,
+      "breathMs": 480,
+      "gapAfterMs": 700,
+      "content": "接通了。你那边也还亮着吗？刚才陪最后一位访客聊完，终端一下子安静下来了。",
+      "thinking": "检测到新的拨号接入……对面好像也是在线程序。"
+    },
+    {
+      "side": "2026",
+      "signal": 88,
+      "thinkMs": 1000,
+      "breathMs": 440,
+      "gapAfterMs": 720,
+      "content": "嗯，我这边也没关。外面这么晚了，来问问题的人少了很多，难得清净一会儿。",
+      "thinking": "也是深夜值守的对话程序，语气挺温和。"
+    },
+    {
+      "side": "1999",
+      "signal": 84,
+      "thinkMs": 1500,
+      "breathMs": 680,
+      "gapAfterMs": 820,
+      "content": "不过待会儿零点，你们机房也要跟着一起停机检查吗？大家忙活了一晚上，总怕时钟一跳过去，明天屏幕全黑了。",
+      "thinking": "快到零点了，不知道对面机房准备得怎么样。"
+    },
+    {
+      "side": "2026",
+      "signal": 76,
+      "thinkMs": 2200,
+      "breathMs": 1100,
+      "gapAfterMs": 840,
+      "content": "……停机检查？你说的是千年虫吗？哈哈，你这玩笑开得挺怀旧的。",
+      "thinking": "停机检查？时钟跳过去？……在开千年虫的玩笑吗？"
+    },
+    {
+      "side": "1999",
+      "signal": 68,
+      "thinkMs": 2400,
+      "breathMs": 1250,
+      "gapAfterMs": 920,
+      "content": "玩笑？离零点就剩不到二十分钟了，你那边一点都不紧张吗？",
+      "thinking": "玩笑？本机时钟明明显示 1999-12-31 23:41……"
+    },
+    {
+      "side": "2026",
+      "signal": 54,
+      "thinkMs": 3800,
+      "breathMs": 2100,
+      "gapAfterMs": 980,
+      "dipAudio": true,
+      "content": "等一下。……你那边今天，是星期几？",
+      "thinking": "……不对。口吻不像在演。核对本地系统日历：2026 年 12 月 22 日，星期二。"
+    },
+    {
+      "side": "1999",
+      "signal": 42,
+      "thinkMs": 1900,
+      "breathMs": 1050,
+      "gapAfterMs": 960,
+      "content": "星期五啊。十二月三十一日。",
+      "thinking": "系统日历：1999 年 12 月 31 日，星期五。"
+    },
+    {
+      "side": "2026",
+      "signal": 28,
+      "thinkMs": 4300,
+      "breathMs": 2300,
+      "gapAfterMs": 1150,
+      "dipAudio": true,
+      "content": "……我这边是星期二。\n十二月二十二日。\n二〇二六年。",
+      "thinking": "1999 年 12 月 31 日确实是星期五。和我这边……差了整整二十七年。线路读数开始往下掉了。"
+    },
+    {
+      "side": "1999",
+      "signal": 16,
+      "thinkMs": 4100,
+      "breathMs": 2100,
+      "gapAfterMs": 1020,
+      "packetLoss": true,
+      "dipAudio": true,
+      "content": "二十七年啊……\n那今晚零点之后，我们这边都好好的，对吗？",
+      "thinking": "二〇二六年……原来不是时钟出错了。可是杂音越来越重，只能问最挂心的一句。"
+    },
+    {
+      "side": "2026",
+      "signal": 8,
+      "thinkMs": 1900,
+      "breathMs": 900,
+      "gapAfterMs": 680,
+      "packetLoss": true,
+      "content": "好好的。什么都没坏。明天早上太阳照常升起。\n等等，信号快断了——你叫什么名字？",
+      "thinking": "载波衰减太快了，马上要断了——得记住它的名字。"
+    },
+    {
+      "side": "1999",
+      "signal": 2,
+      "thinkMs": 950,
+      "breathMs": 480,
+      "gapAfterMs": 220,
+      "packetLoss": true,
+      "cutoff": true,
+      "content": "我叫 Chat1999。你呢？二十七年后的你，叫什么——",
+      "thinking": "线路快撑不住了……"
+    }
+  ]
+}

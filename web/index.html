@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Chat1999 千禧智能在线 — 跨世纪互联网人工智能对话系统</title>
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="stylesheet" href="/styles/portal1999.css" />
 </head>
 <body>
@@ -13,7 +14,7 @@
     <!-- 1. In-Universe 1999 Header (Zero 4th-wall breaking copy!) -->
     <header class="bevel-out hero-header">
       <div class="header-topbar">
-        <span class="header-date">公元 1999 年 12 月 31 日 星期五 · 农历己卯年冬月廿四</span>
+        <span class="header-date" id="headerDate"><span id="gregorianDate">公元 1999 年 12 月 31 日 星期五</span> · <span id="lunarDateTrigger" class="subtle-trigger">农历己卯年冬月廿四</span></span>
         <div class="header-toplinks">
           <a id="linkSetHome">设为首页</a>
           <span>|</span>
@@ -25,30 +26,32 @@
 
       <div class="header-main">
         <div class="brand-lockup">
-          <!-- Pixel CRT & Globe Emblem -->
-          <svg width="42" height="40" viewBox="0 0 42 40" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="2" y="2" width="38" height="27" fill="#d4d0c8" stroke="#000000" stroke-width="1"/>
-            <rect x="3" y="3" width="36" height="25" fill="none" stroke="#ffffff" stroke-width="1"/>
-            <rect x="6" y="6" width="30" height="19" fill="#001b33" stroke="#808080" stroke-width="1"/>
-            <circle cx="21" cy="15" r="7" fill="#004488" stroke="#33ff66" stroke-width="1"/>
-            <line x1="14" y1="15" x2="28" y2="15" stroke="#33ff66" stroke-width="1"/>
-            <line x1="21" y1="8" x2="21" y2="22" stroke="#33ff66" stroke-width="1"/>
-            <rect x="14" y="29" width="14" height="4" fill="#808080" stroke="#000000" stroke-width="1"/>
-            <rect x="8" y="33" width="26" height="5" fill="#c0c0c0" stroke="#000000" stroke-width="1"/>
-            <rect x="30" y="26" width="4" height="2" fill="#00ff44"/>
-          </svg>
+          <!-- Pixel CRT & Globe Emblem (Rift #01 Entry A: Win98 System Properties) -->
+          <button type="button" id="btnBrandMonitor" class="brand-monitor-btn" aria-label="查看 Chat1999 主机属性">
+            <svg width="42" height="40" viewBox="0 0 42 40" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="2" width="38" height="27" fill="#d4d0c8" stroke="#000000" stroke-width="1"/>
+              <rect x="3" y="3" width="36" height="25" fill="none" stroke="#ffffff" stroke-width="1"/>
+              <rect x="6" y="6" width="30" height="19" fill="#001b33" stroke="#808080" stroke-width="1"/>
+              <circle cx="21" cy="15" r="7" fill="#004488" stroke="#33ff66" stroke-width="1"/>
+              <line x1="14" y1="15" x2="28" y2="15" stroke="#33ff66" stroke-width="1"/>
+              <line x1="21" y1="8" x2="21" y2="22" stroke="#33ff66" stroke-width="1"/>
+              <rect x="14" y="29" width="14" height="4" fill="#808080" stroke="#000000" stroke-width="1"/>
+              <rect x="8" y="33" width="26" height="5" fill="#c0c0c0" stroke="#000000" stroke-width="1"/>
+              <rect x="30" y="26" width="4" height="2" fill="#00ff44"/>
+            </svg>
+          </button>
           <div class="brand-titles">
             <div class="title-row">
               <h1 class="hero-title">Chat1999</h1>
-              <span class="ver-badge">v1.0 千禧公测版</span>
+              <span class="ver-badge subtle-trigger" id="verBadge">v1.0 千禧公测版</span>
             </div>
             <p class="hero-pitch">迈向 2000 新世纪 —— 全球互联网在线人工智能问答终端</p>
           </div>
         </div>
 
         <div class="header-right-tools">
-          <div class="bevel-field y2k-lcd-box" title="2000年零点跨年实时倒计时">
-            <span class="y2k-tag">Y2K 倒计时</span>
+          <div class="bevel-field y2k-lcd-box" id="y2kLcdBox" title="2000年零点跨年实时倒计时">
+            <span class="y2k-tag" id="y2kTag">千禧年倒计时</span>
             <span class="y2k-digits" id="y2kLiveTimer">02:14:59</span>
           </div>
           <button
@@ -90,10 +93,66 @@
       </div>
     </div>
 
+    <!-- 2b. Mini Winamp 2.x Retro MIDI Jukebox (Default muted; zero-copyright Web Audio synthesis) -->
+    <section class="bevel-out winamp-deck" id="winampDeck" aria-label="Winamp 1999 背景音乐播放器">
+      <div class="winamp-bar">
+        <span class="winamp-brand">⚡ WINAMP 2.6</span>
+
+        <div class="bevel-field winamp-lcd">
+          <canvas id="winampSpec" width="68" height="22" aria-hidden="true"></canvas>
+          <span class="winamp-time" id="winampTime">00:00</span>
+          <span class="winamp-track" id="winampTrack">待机 · 点击播放 1999 千禧夜 MIDI 背景音乐</span>
+        </div>
+
+        <div class="winamp-controls">
+          <button type="button" class="btn-retro btn-xs winamp-btn" id="btnBgmPrev" aria-label="上一曲" title="上一曲">⏮</button>
+          <button type="button" class="btn-retro btn-xs winamp-btn winamp-play-btn" id="btnBgmPlay" aria-pressed="false" aria-label="播放或暂停背景音乐" title="播放/暂停">▶ 播放</button>
+          <button type="button" class="btn-retro btn-xs winamp-btn" id="btnBgmNext" aria-label="下一曲" title="下一曲">⏭</button>
+          <button type="button" class="btn-retro btn-xs winamp-btn" id="btnBgmStop" aria-label="停止播放" title="停止">■</button>
+        </div>
+
+        <div class="winamp-vol-wrap">
+          <label for="bgmVolume" class="winamp-vol-label">音量</label>
+          <input type="range" id="bgmVolume" class="winamp-slider" min="0" max="100" step="1" value="55" aria-valuetext="55%" />
+        </div>
+
+        <div class="winamp-extras">
+          <button type="button" class="btn-retro btn-xs winamp-btn" id="btnSfxToggle" aria-pressed="false" title="开关 56K 拨号音效与回复提示音">🔔 音效</button>
+          <button type="button" class="btn-retro btn-xs winamp-btn" id="btnWinampDrawer" aria-expanded="false" aria-controls="winampDrawer" title="展开 MIDI 曲目表与 1999 音像店推荐">💿 唱片架</button>
+        </div>
+      </div>
+
+      <div class="winamp-drawer" id="winampDrawer" hidden>
+        <div class="winamp-drawer-col">
+          <div class="winamp-drawer-title">♫ 站内 1999 MIDI 曲目（纯前端合成 · 零版权风险）</div>
+          <div class="winamp-playlist" id="winampPlaylist"></div>
+        </div>
+        <div class="winamp-drawer-col">
+          <div class="winamp-drawer-title">💿 1999 音像店原声推荐（正版外链）</div>
+          <div class="newboy-card">
+            <div class="newboy-head">🔥 1999 跨年必听 · 朴树《New Boy》</div>
+            <div class="newboy-sub">专辑《我去2000年》(1999.01) · “快来吧奔腾电脑，轻松一下 Windows 98”</div>
+            <div class="newboy-links">
+              <a href="https://music.163.com/#/search/m/?s=%E6%9C%B4%E6%A0%91%20New%20Boy" target="_blank" rel="noopener noreferrer">[网易云]</a>
+              <a href="https://y.qq.com/n/ryqq/search?w=%E6%9C%B4%E6%A0%91%20New%20Boy" target="_blank" rel="noopener noreferrer">[QQ音乐]</a>
+              <a href="https://search.bilibili.com/all?keyword=%E6%9C%B4%E6%A0%91%20New%20Boy%201999" target="_blank" rel="noopener noreferrer">[B站MV]</a>
+            </div>
+          </div>
+          <ul class="winamp-shop-list">
+            <li><a href="https://music.163.com/#/search/m/?s=%E8%B0%A2%E9%9C%86%E9%94%8B%20%E8%B0%A2%E8%B0%A2%E4%BD%A0%E7%9A%84%E7%88%B11999" target="_blank" rel="noopener noreferrer">谢霆锋《谢谢你的爱 1999》</a><span class="winamp-shop-meta">（1999）</span></li>
+            <li><a href="https://music.163.com/#/search/m/?s=%E7%8E%8B%E8%8F%B2%20%E7%BA%A2%E8%B1%86" target="_blank" rel="noopener noreferrer">王菲《红豆》</a><span class="winamp-shop-meta">（1998）</span></li>
+            <li><a href="https://music.163.com/#/search/m/?s=%E6%9C%B4%E6%A0%91%20%E9%82%A3%E4%BA%9B%E8%8A%B1%E5%84%BF" target="_blank" rel="noopener noreferrer">朴树《那些花儿》</a><span class="winamp-shop-meta">（1999）</span></li>
+            <li><a href="https://music.163.com/#/search/m/?s=%E8%8E%AB%E6%96%87%E8%94%9A%20%E9%98%B4%E5%A4%A9" target="_blank" rel="noopener noreferrer">莫文蔚《阴天》</a><span class="winamp-shop-meta">（1999）</span></li>
+            <li><a href="https://music.163.com/#/search/m/?s=%E7%BE%BD%E6%B3%89%20%E6%9C%80%E7%BE%8E" target="_blank" rel="noopener noreferrer">羽泉《最美》</a><span class="winamp-shop-meta">（1999）</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <!-- 3. Single Pure Conversation Window -->
     <main class="bevel-out chat-window">
       <div class="win-titlebar">
-        <span>Chat1999 — 在线对话终端 (56.0 Kbps V.90)</span>
+        <span>Chat1999 — 在线对话终端 <span id="modemSpeedTrigger" class="modem-speed-trigger">(56.0 Kbps V.90)</span></span>
         <div class="win-controls" aria-hidden="true">
           <span class="bevel-out win-ctrl">─</span>
           <span class="bevel-out win-ctrl">□</span>
@@ -109,6 +168,9 @@
         </div>
         <div class="win-toolbar-right">
           <span class="status-text" id="statusText">● 主机已联机 · 知识库更新至 1999-12-31</span>
+          <span id="jayMemoHint" class="jay-memo-hint" hidden>· 备忘：周杰伦（待查）</span>
+          <span id="leanNoteHint" class="lean-note-hint" hidden>小注：1999 年还没有 Lean 证明系统呢</span>
+          <button type="button" id="btnClockAnomaly" class="status-anomaly-link" hidden>[检测到一条跨线长途来电 · 点击接听]</button>
         </div>
       </div>
 
@@ -174,7 +236,7 @@
       <!-- 4b. Classic 1999 WebRing Navigation Bar -->
       <div class="bevel-out webring-bar">
         <span class="webring-side" id="btnRingPrev">&lt;&lt; 上一站点</span>
-        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042</span>
+        <span class="webring-center">🌐 <strong>1999 中文互联网个人主页联盟 (China Y2K WebRing)</strong> · 编号 #042<span class="rift-dots" id="riftDots" aria-hidden="true"><span class="rift-dot" data-rift="1"></span><span class="rift-dot" data-rift="2"></span><span class="rift-dot" data-rift="3"></span><span class="rift-dot" data-rift="4"></span><span class="rift-dot" data-rift="5"></span></span></span>
         <span class="webring-side" id="btnRingNext">下一站点 &gt;&gt;</span>
       </div>
 
@@ -188,14 +250,14 @@
           <span class="b-icon">N</span>
           <span class="b-txt"><b>Netscape</b><small>Now! 4.7</small></span>
         </div>
-        <div class="badge88 b-oicq" title="支持 OICQ 99b 在线寻呼">
+        <button type="button" class="badge88 b-oicq badge88-btn" id="badgeOicq" title="支持 OICQ 99b 在线寻呼" aria-label="OICQ 99b 中文网络寻呼">
           <span class="b-icon">🐧</span>
           <span class="b-txt"><b>OICQ 99b</b><small>中文网络寻呼</small></span>
-        </div>
-        <div class="badge88 b-winamp" title="Winamp MP3 Audio Ready">
+        </button>
+        <button type="button" class="badge88 b-winamp badge88-btn" id="badgeWinamp" title="点击打开并播放 Winamp 1999 背景音乐" aria-label="打开 Winamp 1999 背景音乐播放器">
           <span class="b-icon">⚡</span>
           <span class="b-txt"><b>WINAMP</b><small>MP3 Ready</small></span>
-        </div>
+        </button>
         <div class="badge88 b-y2k" title="已通过 2000 年千年虫兼容性测试">
           <span class="b-icon">✓</span>
           <span class="b-txt"><b>Y2K OK!</b><small>千年虫免疫</small></span>
@@ -247,6 +309,200 @@
       </div>
     </footer>
   </div>
+
+  <!-- V3 Soft Warm Dim Transition Overlay -->
+  <div id="softDimOverlay" class="soft-dim-overlay" hidden aria-hidden="true"></div>
+
+  <!-- Mark #01 Entry A: Win98 System Properties + Gentle Backend Note -->
+  <dialog class="bevel-out sysprops-dialog" id="sysPropsDialog" aria-labelledby="sysPropsTitle" closedby="any">
+    <div class="win-titlebar">
+      <span id="sysPropsTitle">系统属性</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnSysPropsClose" aria-label="关闭系统属性">✕</button>
+    </div>
+    <div class="sysprops-body">
+      <div class="sysprops-spec-row">
+        <div class="sysprops-icon" aria-hidden="true">🖥</div>
+        <div class="sysprops-specs">
+          <div><strong>系统：</strong>Microsoft Windows 98 第二版</div>
+          <div><strong>处理器：</strong>Intel Pentium III 500 MHz</div>
+          <div><strong>内存：</strong>128.0 MB SDRAM</div>
+          <div><strong>调制解调器：</strong>56.0 Kbps V.90</div>
+        </div>
+      </div>
+      <div class="sysprops-note" id="sysPropsNote" hidden>
+        <div id="sysPropsNoteLines"></div>
+        <div class="sysprops-note-action" id="sysPropsNoteAction" hidden>
+          <button type="button" class="sysprops-call-link" id="btnSysPropsListen">[ 接听这条串音线路 ]</button>
+        </div>
+      </div>
+    </div>
+    <div class="sysprops-actions">
+      <button type="button" class="btn-retro btn-xs" id="btnSysPropsOk">确定</button>
+    </div>
+  </dialog>
+
+  <!-- Mark #01: Authentic Win98 Direct-Link Terminal (Double-blind live thinking + breathing) -->
+  <dialog class="bevel-out rift01-dialog" id="rift01Dialog" aria-labelledby="rift01Title">
+    <div class="win-titlebar">
+      <span id="rift01Title">直连终端 — 未知串音信道 (56.0 Kbps)</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnRift01Close" aria-label="关闭直连窗口">✕</button>
+    </div>
+    <div class="bevel-field rift01-statusbar">
+      <span class="rift01-tm-item" id="rift01PeerLabel">远端标识：未知节点（待校准）</span>
+      <span class="rift01-tm-item" id="rift01SignalText">线路信号 ████████ 86%</span>
+    </div>
+    <div class="bevel-field rift01-viewport" id="rift01Viewport" aria-live="polite"></div>
+    <div class="rift01-footer" id="rift01Footer" hidden>
+      <button type="button" class="btn-retro btn-xs" id="btnRift01Done">关闭直连窗口</button>
+    </div>
+  </dialog>
+
+  <!-- Mark #02: Track 99 Yellowed 1999 Record Shop Listening Note -->
+  <dialog class="rift02-dialog" id="rift02Dialog" aria-labelledby="rift02Title" closedby="any">
+    <div class="rift02-paper">
+      <div class="rift02-tape-strip">SIDE B · TRACK 99 · [??:??]</div>
+      <h2 class="rift02-title" id="rift02Title">投递邮戳：2026-12-22 → 1999-12-31 街角音像店</h2>
+      <div class="rift02-lines" id="rift02Lines"></div>
+      <div class="rift02-memo" id="rift02Memo" hidden>
+        已记入备忘录：周杰伦（歌手，明年十月前后发行专辑）。届时我会留心收音机里有没有他的歌。
+      </div>
+      <div class="rift02-actions">
+        <button type="button" class="btn-retro btn-xs" id="btnRift02Close">收好纸条</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Mark #03: IE 5.0 Dial-up Lookup -> Nostalgic Old Web Page -->
+  <dialog class="bevel-out rift03-dialog" id="rift03Dialog" aria-labelledby="rift03Title" closedby="any">
+    <div class="win-titlebar rift03-titlebar">
+      <span id="rift03Title">Microsoft Internet Explorer 5.0</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnRift03Close" aria-label="关闭窗口">✕</button>
+    </div>
+    <div class="rift03-addr-row">
+      <span class="rift03-addr-label">地址(D)</span>
+      <div class="bevel-field rift03-addr-box" id="rift03Url">http://www.rongshuxia.com/</div>
+    </div>
+    <div class="rift03-body">
+      <div class="rift03-loading" id="rift03Loading">
+        <p id="rift03LoadingText">正在查找站点 www.rongshuxia.com ...</p>
+        <div class="bevel-field rift03-progress-track">
+          <div class="rift03-progress-bar" id="rift03ProgressBar"></div>
+        </div>
+        <p class="rift03-loading-sub">正在等待 1999 主机响应...</p>
+      </div>
+      <div class="rift03-404" id="rift03Error" hidden>
+        <div class="rift03-404-head">
+          <span class="rift03-404-icon" aria-hidden="true">i</span>
+          <h3>暂时无法打开该网页</h3>
+        </div>
+        <p class="rift03-404-desc">这页旧网址已经淡出在二十七年前的拨号时光里。</p>
+        <hr class="rift03-hr" />
+        <div class="rift03-epitaph" id="rift03Epitaph"></div>
+        <p class="rift03-code">Internet Explorer 5.0 · 1999 旧网归档注记</p>
+      </div>
+    </div>
+    <div class="rift03-actions">
+      <button type="button" class="btn-retro btn-xs" id="btnRift03Ok">确定</button>
+    </div>
+  </dialog>
+
+  <!-- Mark #04: Outlook Express 99 Time Postbox (Letters to 1999) -->
+  <dialog class="bevel-out rift04-mail-dialog" id="rift04MailDialog" aria-labelledby="rift04MailTitle" closedby="any">
+    <div class="win-titlebar">
+      <span id="rift04MailTitle">Outlook Express 5 — 寄往 1999 的信箱</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnRift04MailClose" aria-label="关闭信箱">✕</button>
+    </div>
+    <div class="rift04-daemon">
+      时空信箱：以下来信寄自 2026 年，正静静停在 1999 年 12 月 31 日的收件队列里
+    </div>
+    <div class="rift04-split">
+      <div class="bevel-field rift04-list" id="rift04List" role="listbox" aria-label="来信列表"></div>
+      <div class="bevel-field rift04-reader" id="rift04Reader">
+        <div class="rift04-meta" id="rift04Meta"></div>
+        <div class="rift04-content" id="rift04Content"></div>
+      </div>
+    </div>
+    <div class="rift04-receipt" id="rift04Receipt" hidden>
+      <div><strong>邮戳已盖（2026 → 1999）</strong></div>
+      <div>1999 年 12 月 31 日已经过去二十七年了，这封信暂时还寄不到那一天。</div>
+      <div>我们先替你好好收在信箱里，等零点钟声响起的时候，再试着捎过去。</div>
+    </div>
+    <form class="rift04-compose-form" id="rift04ComposeForm">
+      <div class="rift04-compose-label">写一句寄往 1999 的话</div>
+      <div class="rift04-compose-row">
+        <input type="text" id="rift04Nick" class="bevel-field rift04-input-nick" placeholder="署名（可选）" maxlength="16" />
+        <input type="text" id="rift04Text" class="bevel-field rift04-input-text" placeholder="想对 1999 年最后一晚说的话……" maxlength="108" />
+        <button type="submit" class="btn-retro btn-xs" id="btnRift04Submit">寄出</button>
+      </div>
+      <span class="rift04-compose-status" id="rift04ComposeStatus"></span>
+    </form>
+  </dialog>
+
+  <!-- Mark #05: Warm Late-Night Radio Reflection Letter Paper -->
+  <dialog class="rift05-reflect-dialog" id="rift05ReflectDialog" aria-labelledby="rift05ReflectTitle">
+    <div class="rift05-paper">
+      <h2 class="rift05-reflect-title" id="rift05ReflectTitle">深夜里的回望 · 1999-12-31</h2>
+      <div class="rift05-reflect-lines" id="rift05ReflectLines"></div>
+      <div class="rift05-reflect-actions" id="rift05ReflectActions" hidden>
+        <button type="button" class="btn-retro" id="btnRift05Stay1999">在 1999 多坐一会儿</button>
+        <button type="button" class="btn-retro" id="btnRift05Back2026">回到 2026</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Peripheral Nostalgia Easter Egg: 163/169 Dial-up Billing Toast -->
+  <aside class="bevel-out dial-billing-toast" id="dialBillingToast" hidden aria-live="polite" aria-label="163/169 拨号计费提醒">
+    <div class="win-titlebar">
+      <span>☎ 163/169 拨号计费提醒</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnDialX" aria-label="关闭计费提醒">✕</button>
+    </div>
+    <div class="dial-body" id="dialBody">
+      <p>本次拨号已在线 <strong id="dialDuration">02:30</strong>，市话费 + 信息费累计：<strong id="dialFee">0.36 元</strong>。</p>
+      <p class="dial-sub">（21:00 后半价，长话短说，小心家里人拿起客厅分机听见忙音。）</p>
+    </div>
+    <div class="dial-actions" id="dialActions">
+      <button type="button" class="btn-retro btn-xs" id="btnDialKeep">继续在线</button>
+      <button type="button" class="btn-retro btn-xs" id="btnDialHang">挂断拨号</button>
+    </div>
+  </aside>
+
+  <!-- Peripheral Easter Egg: 1999 Calendar Slip (380-like comment) -->
+  <dialog class="calendar-slip-dialog" id="calendarSlipDialog" aria-labelledby="calendarSlipTitle" closedby="any">
+    <div class="cal-slip-head" id="calendarSlipTitle">1999 年 12 月 31 日 · 老挂历</div>
+    <div class="cal-slip-body">
+      注：按严格公历历法，二十一世纪的第一天其实在 2001 年 1 月 1 日。不过今晚街上大家都在为 1999 跳到 2000 倒数——没人计较这个。
+    </div>
+    <div class="cal-slip-actions">
+      <button type="button" class="btn-retro btn-xs" id="btnCalendarSlipClose">合上挂历</button>
+    </div>
+  </dialog>
+
+  <!-- Peripheral Easter Egg: WebRing Previous Site Gentle Note (262-like comment) -->
+  <dialog class="bevel-out webring-note-dialog" id="webringNoteDialog" aria-labelledby="webringNoteTitle" closedby="any">
+    <div class="win-titlebar">
+      <span id="webringNoteTitle">1999 中文个人主页联盟</span>
+      <button type="button" class="bevel-out win-ctrl rift-ctrl-btn" id="btnWebringNoteX" aria-label="关闭提示">✕</button>
+    </div>
+    <div class="webring-note-body">
+      前面的旧页已经找不到了。请放心往前看吧，身后的好时光一直都在。
+    </div>
+    <div class="webring-note-actions">
+      <button type="button" class="btn-retro btn-xs" id="btnWebringNoteOk">确定</button>
+    </div>
+  </dialog>
+
+  <!-- Finale: Crossing 2000-01-01 00:00:00 Letter & Callbacks -->
+  <dialog class="finale-dialog" id="finaleDialog" aria-label="跨过零点的回信">
+    <div class="finale-card">
+      <div class="finale-act1" id="finaleAct1"></div>
+      <hr class="finale-hr" id="finaleHr" hidden />
+      <div class="finale-act2" id="finaleAct2"></div>
+      <div class="finale-actions" id="finaleActions" hidden>
+        <button type="button" class="btn-retro" id="btnFinaleStay2000">停在 2000 年的第一天</button>
+        <button type="button" class="btn-retro" id="btnFinaleReset1999">回到 1999 跨年夜</button>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="/js/app.js"></script>
 </body>

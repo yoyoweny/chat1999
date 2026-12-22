@@ -6,9 +6,13 @@
  * - Live second-by-second Y2K countdown & D1 Guestbook
  */
 
+import { createWinampPlayer } from "./winamp1999.js";
+import { initRifts } from "./rifts.js";
+
 const SESSIONS_KEY = "chat1999_sessions_v3";
 const LEGACY_KEY_V2 = "chat1999_messages_v2";
 const NICK_KEY = "chat1999_guestbook_nick_v1";
+const WINAMP_PREFS_KEY = "chat1999_winamp_prefs_v1";
 
 const NICK_PREFIXES_1999 = [
   "蓝天", "轻风", "星夜", "追风", "沧海", "午夜", "绿茶", "海风", "晨露", "云端",
@@ -83,6 +87,7 @@ const els = {
   snowCanvas: document.getElementById("snowCanvas"),
   btnSnow: document.getElementById("btnSnow"),
   y2kLiveTimer: document.getElementById("y2kLiveTimer"),
+  y2kTag: document.getElementById("y2kTag"),
   linkSetHome: document.getElementById("linkSetHome"),
   linkBookmark: document.getElementById("linkBookmark"),
   linkMailWebmaster: document.getElementById("linkMailWebmaster"),
@@ -90,6 +95,7 @@ const els = {
   btnHistory: document.getElementById("btnHistory"),
   btnCloseHistory: document.getElementById("btnCloseHistory"),
   historyPane: document.getElementById("historyPane"),
+  workspace: document.querySelector(".window-workspace"),
   historyList: document.getElementById("historyList"),
   btnShare: document.getElementById("btnShare"),
   statusText: document.getElementById("statusText"),
@@ -111,8 +117,282 @@ const els = {
   gbEntries: document.getElementById("gbEntries"),
   btnRingPrev: document.getElementById("btnRingPrev"),
   btnRingNext: document.getElementById("btnRingNext"),
-  friendStrip: document.getElementById("friendStrip")
+  friendStrip: document.getElementById("friendStrip"),
+  winampDeck: document.getElementById("winampDeck"),
+  winampSpec: document.getElementById("winampSpec"),
+  winampTime: document.getElementById("winampTime"),
+  winampTrack: document.getElementById("winampTrack"),
+  btnBgmPrev: document.getElementById("btnBgmPrev"),
+  btnBgmPlay: document.getElementById("btnBgmPlay"),
+  btnBgmNext: document.getElementById("btnBgmNext"),
+  btnBgmStop: document.getElementById("btnBgmStop"),
+  bgmVolume: document.getElementById("bgmVolume"),
+  btnSfxToggle: document.getElementById("btnSfxToggle"),
+  btnWinampDrawer: document.getElementById("btnWinampDrawer"),
+  winampDrawer: document.getElementById("winampDrawer"),
+  winampPlaylist: document.getElementById("winampPlaylist"),
+  badgeWinamp: document.getElementById("badgeWinamp")
 };
+
+let winamp = null;
+let rifts = null;
+let lcdOverride = null;
+let clockOverride = null;
+let year2000Mode = false;
+let snowSpeedScale = 1;
+let lastVisitorCount = 2004;
+let lastGuestbookEntries = [];
+let specRafId = 0;
+let lastRenderedTrackIdx = -1;
+let waitingAutoUnlock = false;
+let userPausedOrStopped = false;
+let autoUnlockHandler = null;
+const specFreqBuf = new Uint8Array(32);
+const specPeaks = new Float32Array(14);
+const prefersReducedMotion =
+  typeof window !== "undefined" && window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
+
+function formatMmSs(totalSec) {
+  const sec = Math.max(0, Math.floor(totalSec || 0));
+  const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+  const ss = String(sec % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function syncBgmSliderVisual() {
+  if (!els.bgmVolume) return;
+  const val = Number(els.bgmVolume.value || 0);
+  els.bgmVolume.style.setProperty("--attr-min", els.bgmVolume.min || "0");
+  els.bgmVolume.style.setProperty("--attr-max", els.bgmVolume.max || "100");
+  els.bgmVolume.style.setProperty("--control-value", String(val));
+  els.bgmVolume.setAttribute("aria-valuetext", `${val}%`);
+}
+
+function persistWinampPrefs(prefs) {
+  try {
+    localStorage.setItem(WINAMP_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function renderWinampPlaylist(activeIdx) {
+  if (!els.winampPlaylist || !winamp) return;
+  els.winampPlaylist.innerHTML = "";
+  const tracks = winamp.getTracks();
+  tracks.forEach((tr, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "winamp-track-item" + (idx === activeIdx ? " active" : "");
+
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = tr.shortTitle;
+
+    const tagSpan = document.createElement("span");
+    tagSpan.className = "winamp-track-tag";
+    tagSpan.textContent = tr.tag;
+
+    btn.append(titleSpan, tagSpan);
+    btn.addEventListener("click", () => {
+      winamp.selectTrack(idx, true);
+    });
+    els.winampPlaylist.appendChild(btn);
+  });
+
+  // Ghost Track 99 (Mark #02 hidden door)
+  const ghostBtn = document.createElement("button");
+  ghostBtn.type = "button";
+  ghostBtn.className = "winamp-track-item winamp-track-ghost";
+  const ghostTitle = document.createElement("span");
+  ghostTitle.textContent = "99. [串轨磁带 · 2000.11]";
+  const ghostDur = document.createElement("span");
+  ghostDur.className = "winamp-track-tag";
+  ghostDur.textContent = "??:??";
+  ghostBtn.append(ghostTitle, ghostDur);
+  ghostBtn.addEventListener("click", () => {
+    rifts?.triggerRift02?.();
+  });
+  els.winampPlaylist.appendChild(ghostBtn);
+
+  lastRenderedTrackIdx = activeIdx;
+}
+
+function drawStaticSpectrum(playing) {
+  if (!els.winampSpec) return;
+  const ctx = els.winampSpec.getContext("2d");
+  const w = els.winampSpec.width;
+  const h = els.winampSpec.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const bars = 14;
+  const gap = 1;
+  const barW = Math.floor((w - (bars - 1) * gap) / bars);
+  const pattern = playing
+    ? [7, 11, 14, 10, 16, 13, 9, 15, 12, 8, 13, 10, 6, 4]
+    : [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
+
+  for (let i = 0; i < bars; i++) {
+    const bh = pattern[i];
+    const x = i * (barW + gap);
+    for (let y = 0; y < bh; y += 2) {
+      const ratio = y / h;
+      ctx.fillStyle = ratio > 0.72 ? "#ff4433" : ratio > 0.48 ? "#ffcc22" : "#33ff66";
+      ctx.fillRect(x, h - y - 2, barW, 1);
+    }
+  }
+}
+
+function startSpecLoop() {
+  if (!els.winampSpec || specRafId) return;
+  if (prefersReducedMotion.matches) {
+    drawStaticSpectrum(true);
+    return;
+  }
+  const ctx = els.winampSpec.getContext("2d");
+  const w = els.winampSpec.width;
+  const h = els.winampSpec.height;
+  const bars = 14;
+  const gap = 1;
+  const barW = Math.floor((w - (bars - 1) * gap) / bars);
+
+  const frame = () => {
+    const st = winamp ? winamp.getState() : { playing: false };
+    winamp?.getFrequencyData(specFreqBuf);
+    ctx.clearRect(0, 0, w, h);
+
+    let maxVal = 0;
+    for (let i = 0; i < bars; i++) {
+      const raw = specFreqBuf[Math.min(specFreqBuf.length - 1, Math.floor(i * 1.4))] || 0;
+      const barH = st.playing ? Math.max(2, Math.round((raw / 255) * (h - 2))) : 0;
+      if (barH > maxVal) maxVal = barH;
+      if (barH >= specPeaks[i]) specPeaks[i] = barH;
+      else specPeaks[i] = Math.max(0, specPeaks[i] - 0.35);
+
+      const x = i * (barW + gap);
+      for (let y = 0; y < barH; y += 2) {
+        const ratio = y / h;
+        ctx.fillStyle = ratio > 0.74 ? "#ff4433" : ratio > 0.48 ? "#ffcc22" : "#33ff66";
+        ctx.fillRect(x, h - y - 2, barW, 1);
+      }
+      if (specPeaks[i] > 1) {
+        ctx.fillStyle = "#ff5544";
+        ctx.fillRect(x, Math.max(0, h - Math.round(specPeaks[i]) - 2), barW, 1);
+      }
+    }
+
+    if (st.playing || maxVal > 0 || specPeaks.some((p) => p > 1)) {
+      specRafId = requestAnimationFrame(frame);
+    } else {
+      specRafId = 0;
+      drawStaticSpectrum(false);
+    }
+  };
+  specRafId = requestAnimationFrame(frame);
+}
+
+function renderWinampState(st) {
+  if (!els.winampDeck) return;
+  if (els.winampTime) {
+    els.winampTime.textContent = lcdOverride ? lcdOverride.timeText : formatMmSs(st.elapsedSec);
+  }
+  if (els.winampTrack) {
+    els.winampTrack.textContent = lcdOverride
+      ? lcdOverride.trackText
+      : st.playing
+        ? `正在播放 · ${st.track.title}`
+        : st.elapsedSec > 0
+          ? `已暂停 · ${st.track.shortTitle}`
+          : waitingAutoUnlock
+            ? `待机 · 点击页面任意处自动播放 · ${st.track.shortTitle}`
+            : `待机 · ${st.track.shortTitle}（点播放开启）`;
+  }
+  if (els.btnBgmPlay) {
+    els.btnBgmPlay.setAttribute("aria-pressed", String(st.playing));
+    els.btnBgmPlay.textContent = st.playing ? "❚❚ 暂停" : "▶ 播放";
+  }
+  if (els.btnSfxToggle) {
+    els.btnSfxToggle.setAttribute("aria-pressed", String(st.sfxEnabled));
+    els.btnSfxToggle.textContent = st.sfxEnabled ? "🔔 音效开" : "🔔 音效";
+  }
+  if (st.trackIndex !== lastRenderedTrackIdx) {
+    renderWinampPlaylist(st.trackIndex);
+  }
+  if (st.playing) {
+    startSpecLoop();
+  } else if (prefersReducedMotion.matches) {
+    drawStaticSpectrum(false);
+  }
+}
+
+function cleanupAutoUnlock() {
+  waitingAutoUnlock = false;
+  if (!autoUnlockHandler) return;
+  document.removeEventListener("pointerdown", autoUnlockHandler, true);
+  document.removeEventListener("keydown", autoUnlockHandler, true);
+  document.removeEventListener("touchstart", autoUnlockHandler, true);
+  autoUnlockHandler = null;
+}
+
+function registerAutoUnlock() {
+  if (autoUnlockHandler || userPausedOrStopped) return;
+  waitingAutoUnlock = true;
+  autoUnlockHandler = (e) => {
+    cleanupAutoUnlock();
+    if (e.target?.closest?.("#btnBgmPlay, #btnBgmStop, #badgeWinamp")) {
+      return;
+    }
+    if (!userPausedOrStopped && winamp && !winamp.getState().playing) {
+      winamp.play();
+    }
+  };
+  document.addEventListener("pointerdown", autoUnlockHandler, true);
+  document.addEventListener("keydown", autoUnlockHandler, true);
+  document.addEventListener("touchstart", autoUnlockHandler, true);
+  if (winamp) renderWinampState(winamp.getState());
+}
+
+function initWinamp() {
+  if (!els.winampDeck) return;
+  let savedVol = 55;
+  let savedSfx = false;
+  try {
+    const raw = localStorage.getItem(WINAMP_PREFS_KEY);
+    if (raw) {
+      const prefs = JSON.parse(raw);
+      if (typeof prefs.volume === "number") {
+        savedVol = Math.max(0, Math.min(100, Math.round(prefs.volume)));
+      }
+      if (typeof prefs.sfxEnabled === "boolean") {
+        savedSfx = prefs.sfxEnabled;
+      }
+    }
+  } catch {
+    // Ignore parse errors
+  }
+
+  winamp = createWinampPlayer({ onStateChange: renderWinampState });
+  winamp.setVolume(savedVol / 100);
+  // Restore SFX preference silently on load
+  winamp.setSfxEnabled(savedSfx, false);
+
+  if (els.bgmVolume) {
+    els.bgmVolume.value = String(savedVol);
+    syncBgmSliderVisual();
+  }
+  drawStaticSpectrum(false);
+  renderWinampState(winamp.getState());
+
+  // Auto-play on entry; if blocked by browser policy, unlock seamlessly on first gesture
+  winamp.tryAutoPlay().then((started) => {
+    if (started) {
+      cleanupAutoUnlock();
+    } else if (!userPausedOrStopped && !winamp.getState().playing) {
+      registerAutoUnlock();
+    }
+  });
+}
 
 function makeSessionId() {
   return "s_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
@@ -166,10 +446,18 @@ function loadSessions() {
     if (raw) {
       const data = JSON.parse(raw);
       if (Array.isArray(data?.sessions) && data.sessions.length > 0) {
-        state.sessions = data.sessions;
-        state.activeSessionId = data.activeSessionId || data.sessions[0].id;
-        state.historyOpen = Boolean(data.historyOpen);
-        return;
+        const validSessions = data.sessions.filter(
+          (s) => s && typeof s === "object" && typeof s.id === "string" && Array.isArray(s.messages)
+        );
+        if (validSessions.length > 0) {
+          state.sessions = validSessions;
+          state.activeSessionId =
+            validSessions.some((s) => s.id === data.activeSessionId)
+              ? data.activeSessionId
+              : validSessions[0].id;
+          state.historyOpen = Boolean(data.historyOpen);
+          return;
+        }
       }
     }
 
@@ -214,23 +502,56 @@ function persistSessions() {
 }
 
 /* Live Ticking Countdown to Midnight Jan 1, 2000 */
+function renderY2kClock() {
+  if (!els.y2kLiveTimer) return;
+  if (clockOverride) {
+    els.y2kLiveTimer.textContent = clockOverride.text;
+    els.y2kLiveTimer.className = "y2k-digits" + (clockOverride.className ? ` ${clockOverride.className}` : "");
+    if (els.y2kTag && clockOverride.tagText != null) {
+      els.y2kTag.textContent = clockOverride.tagText;
+    }
+    return;
+  }
+  els.y2kLiveTimer.className = "y2k-digits";
+  if (els.y2kTag) {
+    els.y2kTag.textContent = year2000Mode ? "公元两千年" : "千禧年倒计时";
+  }
+  if (year2000Mode) {
+    els.y2kLiveTimer.textContent = "2000 · 新世纪";
+    return;
+  }
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const diffSec = Math.max(0, Math.floor((midnight - now) / 1000));
+  const hh = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+  const ss = String(diffSec % 60).padStart(2, "0");
+  els.y2kLiveTimer.textContent = `${hh}:${mm}:${ss}`;
+}
+
 function startY2kClock() {
-  const tick = () => {
-    const now = new Date();
-    const midnight = new Date(now);
-    midnight.setHours(24, 0, 0, 0);
-    const diffSec = Math.max(0, Math.floor((midnight - now) / 1000));
-    const hh = String(Math.floor(diffSec / 3600)).padStart(2, "0");
-    const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
-    const ss = String(diffSec % 60).padStart(2, "0");
-    els.y2kLiveTimer.textContent = `${hh}:${mm}:${ss}`;
-  };
-  tick();
-  setInterval(tick, 1000);
+  renderY2kClock();
+  setInterval(renderY2kClock, 1000);
 }
 
 function renderVisitorNumber(num) {
+  const safeNum = Number(num || 2004);
+  if (Number.isFinite(safeNum) && safeNum > 0) {
+    lastVisitorCount = safeNum;
+  }
   const str = String(num || 2004).padStart(6, "0").slice(-7);
+  els.visitorDigits.innerHTML = "";
+  for (const ch of str) {
+    const span = document.createElement("span");
+    span.className = "digit-cell";
+    span.textContent = ch;
+    els.visitorDigits.appendChild(span);
+  }
+}
+
+function renderVisitorDisplayOnly(numOrStr) {
+  const str = String(numOrStr ?? 1).padStart(6, "0").slice(-7);
   els.visitorDigits.innerHTML = "";
   for (const ch of str) {
     const span = document.createElement("span");
@@ -500,6 +821,8 @@ async function sendMessage() {
     sess.updatedAt = Date.now();
     persistSessions();
     els.statusText.textContent = "● 主机已联机 · 知识库更新至 1999-12-31";
+    winamp?.playReplyChime();
+    rifts?.onChatReply?.(text);
   } catch (err) {
     sess.messages.push({
       role: "assistant",
@@ -539,13 +862,19 @@ async function shareChat() {
       }
     } else {
       els.btnShare.textContent = "分享失败";
+      if (data?.error) {
+        els.statusText.textContent = `● ${data.error}`;
+      }
     }
   } catch {
     els.btnShare.textContent = "分享失败";
   } finally {
     setTimeout(() => {
       els.btnShare.textContent = origLabel;
-      els.btnShare.disabled = getCurrentMessages().length === 0;
+      els.btnShare.disabled = state.busy || getCurrentMessages().length === 0;
+      if (!state.busy && els.statusText.textContent !== "● 主机已联机 · 知识库更新至 1999-12-31") {
+        els.statusText.textContent = "● 主机已联机 · 知识库更新至 1999-12-31";
+      }
     }, 2000);
   }
 }
@@ -573,13 +902,56 @@ async function tryLoadSharedFromPath() {
 }
 
 /* 1999 Live Guestbook */
-function renderGuestbookEntries(entries = []) {
+function renderGuestbookEntries(entries) {
+  if (Array.isArray(entries)) {
+    lastGuestbookEntries = entries;
+  }
+  const list = lastGuestbookEntries;
   els.gbEntries.innerHTML = "";
-  if (entries.length === 0) {
+  const disp = rifts?.getDisplayState?.() || { year2000: false, userLastLetter: null };
+
+  // Permanent 2000-01-01 warm receipts at very top after crossing midnight
+  if (disp.year2000) {
+    const row2000 = document.createElement("div");
+    row2000.className = "gb-row gb-row-2000";
+    const n2 = document.createElement("span");
+    n2.className = "gb-nick";
+    n2.textContent = "Chat1999";
+    const m2 = document.createElement("span");
+    m2.className = "gb-mood";
+    m2.textContent = ":-)";
+    const tx2 = document.createElement("span");
+    tx2.textContent = "：新世纪的第一天到了。你从很远的地方捎来的话，我都好好收到了。";
+    const tm2 = document.createElement("span");
+    tm2.className = "gb-time";
+    tm2.textContent = "[2000-01-01 00:00]";
+    row2000.append(n2, m2, tx2, tm2);
+    els.gbEntries.appendChild(row2000);
+
+    if (disp.userLastLetter?.text) {
+      const delRow = document.createElement("div");
+      delRow.className = "gb-row gb-row-delivered";
+      const dn = document.createElement("span");
+      dn.className = "gb-nick";
+      dn.textContent = disp.userLastLetter.nick || "2026年访客";
+      const dm = document.createElement("span");
+      dm.className = "gb-mood";
+      dm.textContent = ":-)";
+      const dtx = document.createElement("span");
+      dtx.textContent = `：${disp.userLastLetter.text}`;
+      const dtm = document.createElement("span");
+      dtm.className = "gb-time";
+      dtm.textContent = "[已送达 · 2000-01-01]";
+      delRow.append(dn, dm, dtx, dtm);
+      els.gbEntries.appendChild(delRow);
+    }
+  }
+
+  if (list.length === 0 && !disp.year2000) {
     els.gbEntries.textContent = "留言簿暂无记录，快来抢沙发迎接 2000 千禧年！";
     return;
   }
-  for (const row of entries) {
+  for (const row of list) {
     const div = document.createElement("div");
     div.className = "gb-row";
 
@@ -601,6 +973,26 @@ function renderGuestbookEntries(entries = []) {
     div.append(nick, mood, text, time);
     els.gbEntries.appendChild(div);
   }
+
+  // Quietly weave one time-slipped [2026-12-22] letter entry (Mark #04 hidden door)
+  const slip = document.createElement("div");
+  slip.className = "gb-row gb-row-rift";
+  const slipNick = document.createElement("span");
+  slipNick.className = "gb-nick";
+  slipNick.textContent = "未送达信件";
+  const slipMood = document.createElement("span");
+  slipMood.className = "gb-mood";
+  slipMood.textContent = ":-)";
+  const slipText = document.createElement("span");
+  slipText.textContent = "：[时空邮筒] 谢谢你在 1999 年的最后一晚，一直在线等我们。";
+  const slipTime = document.createElement("span");
+  slipTime.className = "gb-time gb-time-rift";
+  slipTime.textContent = "[2026-12-22]";
+  slip.append(slipNick, slipMood, slipText, slipTime);
+  slip.addEventListener("click", () => rifts?.triggerRift04?.());
+  const offset = disp.year2000 ? (disp.userLastLetter?.text ? 4 : 3) : 2;
+  const insertAt = Math.min(offset, els.gbEntries.children.length);
+  els.gbEntries.insertBefore(slip, els.gbEntries.children[insertAt] || null);
 }
 
 async function loadGuestbook() {
@@ -609,6 +1001,8 @@ async function loadGuestbook() {
     if (res.ok) {
       const data = await res.json();
       renderGuestbookEntries(data.entries || []);
+    } else {
+      els.gbEntries.textContent = "留言簿读取超时。";
     }
   } catch {
     els.gbEntries.textContent = "留言簿读取超时。";
@@ -685,8 +1079,8 @@ function initSnow() {
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       for (const f of flakes) {
         ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
-        f.y += f.speedY;
-        f.x += f.drift;
+        f.y += f.speedY * snowSpeedScale;
+        f.x += f.drift * snowSpeedScale;
         if (f.y > h) {
           f.y = -4;
           f.x = Math.random() * w;
@@ -783,20 +1177,90 @@ function bindEvents() {
   els.linkBookmark.addEventListener("click", () => {
     alert("【收藏夹】\n请按快捷键 Ctrl+D (或 Cmd+D) 将 Chat1999 加入您的书签收藏夹！");
   });
-  els.linkMailWebmaster.addEventListener("click", () => {
-    alert("【Outlook Express 5】\n站长正在机房值守 2000 年零点千年虫切换，欢迎直接在上方【千禧夜访客留言簿】给我们留言！");
-  });
   const ringAlert = () => {
     alert("【1999 中文个人主页联盟 WebRing】\n拨号线路提示：跨年高峰期 163 干线繁忙，联盟相邻个人主页暂时占线中，请稍后再试！");
   };
-  els.btnRingPrev.addEventListener("click", ringAlert);
   els.btnRingNext.addEventListener("click", ringAlert);
   els.friendStrip.addEventListener("click", (e) => {
     const name = e.target?.dataset?.name;
     if (name) {
-      alert(`【163 拨号导航提示】\n正在尝试解析 1999 年「${name}」主机地址……当前跨年专线已锁定在本站终端。`);
+      rifts?.triggerRift03?.(name);
     }
   });
+
+  // Winamp 2.x Retro MIDI Player bindings
+  if (els.btnBgmPlay) {
+    els.btnBgmPlay.addEventListener("click", () => {
+      if (!winamp) return;
+      userPausedOrStopped = winamp.getState().playing;
+      cleanupAutoUnlock();
+      winamp.togglePlay();
+    });
+  }
+  if (els.btnBgmPrev) {
+    els.btnBgmPrev.addEventListener("click", () => {
+      userPausedOrStopped = false;
+      cleanupAutoUnlock();
+      winamp?.prev();
+    });
+  }
+  if (els.btnBgmNext) {
+    els.btnBgmNext.addEventListener("click", () => {
+      userPausedOrStopped = false;
+      cleanupAutoUnlock();
+      winamp?.next();
+    });
+  }
+  if (els.btnBgmStop) {
+    els.btnBgmStop.addEventListener("click", () => {
+      userPausedOrStopped = true;
+      cleanupAutoUnlock();
+      winamp?.stop();
+    });
+  }
+  if (els.bgmVolume) {
+    els.bgmVolume.addEventListener("input", () => {
+      syncBgmSliderVisual();
+      const pct = Number(els.bgmVolume.value || 0);
+      winamp?.setVolume(pct / 100);
+      persistWinampPrefs({
+        volume: pct,
+        sfxEnabled: Boolean(winamp?.getState().sfxEnabled)
+      });
+    });
+  }
+  if (els.btnSfxToggle) {
+    els.btnSfxToggle.addEventListener("click", () => {
+      if (!winamp) return;
+      const next = !winamp.getState().sfxEnabled;
+      winamp.setSfxEnabled(next, next);
+      persistWinampPrefs({
+        volume: Number(els.bgmVolume?.value || 55),
+        sfxEnabled: next
+      });
+    });
+  }
+  if (els.btnWinampDrawer && els.winampDrawer) {
+    els.btnWinampDrawer.addEventListener("click", () => {
+      const opening = els.winampDrawer.hidden;
+      els.winampDrawer.hidden = !opening;
+      els.btnWinampDrawer.setAttribute("aria-expanded", String(opening));
+    });
+  }
+  if (els.badgeWinamp && els.winampDeck) {
+    els.badgeWinamp.addEventListener("click", () => {
+      userPausedOrStopped = false;
+      cleanupAutoUnlock();
+      els.winampDeck.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (els.winampDrawer && els.winampDrawer.hidden) {
+        els.winampDrawer.hidden = false;
+        els.btnWinampDrawer?.setAttribute("aria-expanded", "true");
+      }
+      if (winamp && !winamp.getState().playing) {
+        winamp.play();
+      }
+    });
+  }
 }
 
 async function init() {
@@ -804,7 +1268,52 @@ async function init() {
   initSnow();
   loadSessions();
   initGuestbookNick();
+  initWinamp();
   bindEvents();
+  rifts = initRifts({
+    winamp,
+    clockCtrl: {
+      setOverride(text, tagText = null, className = "") {
+        clockOverride = { text, tagText, className };
+        renderY2kClock();
+      },
+      clearOverride() {
+        clockOverride = null;
+        renderY2kClock();
+      },
+      setYear2000(on) {
+        year2000Mode = Boolean(on);
+        renderY2kClock();
+      }
+    },
+    snowCtrl: {
+      setSpeedScale(scale) {
+        snowSpeedScale = Math.max(0, Number(scale) || 0);
+      }
+    },
+    visitorCtrl: {
+      getCount() {
+        return lastVisitorCount;
+      },
+      setDisplay(numOrStr) {
+        renderVisitorDisplayOnly(numOrStr);
+      },
+      restore() {
+        renderVisitorNumber(lastVisitorCount);
+      }
+    },
+    winampUiCtrl: {
+      setLcdOverride(trackText, timeText) {
+        lcdOverride = { trackText, timeText };
+        if (winamp) renderWinampState(winamp.getState());
+      },
+      clearLcdOverride() {
+        lcdOverride = null;
+        if (winamp) renderWinampState(winamp.getState());
+      }
+    },
+    onGuestbookRefresh: renderGuestbookEntries
+  });
   const loadedShared = await tryLoadSharedFromPath();
   if (!loadedShared) {
     renderAll();
