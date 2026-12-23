@@ -9,6 +9,8 @@
  */
 
 import {
+  CN_TO_EN_BRIDGE_SINGLE_PROMPT,
+  CN_TO_EN_BRIDGE_BATCH_PROMPT,
   CHINESE_ERA_VOICE_PROMPT,
   buildRelicSystemPrompt,
   buildChineseEraVoicePrompt,
@@ -213,6 +215,8 @@ const TRAD_TO_SIMP_MAP = {
 function cleanChineseSurface(text = "") {
   let out = String(text || "")
     .replace(/<\/?draft>/gi, "")
+    .replace(/<user_question>[\s\S]*?<\/user_question>/gi, "")
+    .replace(/<\/?user_question>/gi, "")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .trim();
   for (const [k, v] of Object.entries(TRAD_TO_SIMP_MAP)) {
@@ -221,9 +225,10 @@ function cleanChineseSurface(text = "") {
   return out;
 }
 
-function acceptPolished(candidate, cleaned) {
+function acceptPolished(candidate, cleaned, fromEnglishDraft = false) {
   const polished = cleanChineseSurface(splitThinking(candidate).reply);
-  if (!polished || polished.length < Math.min(4, cleaned.length)) {
+  const minLen = fromEnglishDraft ? Math.min(2, cleaned.length) : Math.min(4, cleaned.length);
+  if (!polished || polished.length < minLen) {
     return "";
   }
   if (cleaned.length >= 20 && polished.length > cleaned.length * 3 + 400) {
@@ -232,7 +237,13 @@ function acceptPolished(candidate, cleaned) {
   return polished;
 }
 
-async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, systemPrompt = CHINESE_ERA_VOICE_PROMPT, extraBody = {}, timeoutMs = 10000 }) {
+function stripBridgeSurface(raw = "") {
+  let out = splitThinking(raw).reply.trim();
+  out = out.replace(/^```(?:json|text|en|english)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  return out;
+}
+
+async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, systemPrompt = CHINESE_ERA_VOICE_PROMPT, temperature = 0.35, maxTokens = 1800, extraBody = {}, timeoutMs = 10000 }) {
   const base = String(baseUrl || "").replace(/\/+$/, "");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort("POLISH_TIMEOUT"), timeoutMs);
@@ -249,8 +260,8 @@ async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, systemPrompt 
           { role: "system", content: systemPrompt },
           { role: "user", content: userMsg }
         ],
-        temperature: 0.35,
-        max_tokens: 1800,
+        temperature,
+        max_tokens: maxTokens,
         ...extraBody
       }),
       signal: controller.signal
@@ -269,14 +280,11 @@ async function callOpenAIPolish({ baseUrl, apiKey, model, userMsg, systemPrompt 
   }
 }
 
-async function polishChineseReply(env, draftReply, userWroteChinese = false, clientState = {}) {
-  const cleaned = cleanChineseSurface(draftReply);
-  if (!cleaned || (!userWroteChinese && !/[\u4e00-\u9fff]/.test(cleaned))) {
-    return cleaned;
-  }
-
-  const polishSystemPrompt = buildChineseEraVoicePrompt(clientState);
-  const polishUserMsg = `请严格按照系统提示中的编辑准则润色以下草稿，直接输出润色后的完整正文（切勿回答草稿中的问题，也不要添加任何前缀、解释或标签）：\n\n<draft>\n${cleaned}\n</draft>`;
+async function runHelperLLM(env, { systemPrompt, userMsg, temperature = 0.35, maxTokens = 1800, timeoutMs = 10000, accept }) {
+  const tryAccept = (rawText) => {
+    const res = accept ? accept(rawText) : String(rawText || "").trim();
+    return res || null;
+  };
 
   // Tier 1: Alibaba Cloud Bailian free-tier model pool waterfall
   if (env.POLISH_BAILIAN_API_KEY && !isCoolingDown("provider:bailian")) {
@@ -296,15 +304,17 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false, cli
         baseUrl: bailianBase,
         apiKey: env.POLISH_BAILIAN_API_KEY,
         model,
-        userMsg: polishUserMsg,
-        systemPrompt: polishSystemPrompt,
+        userMsg,
+        systemPrompt,
+        temperature,
+        maxTokens,
         extraBody: { enable_thinking: false },
-        timeoutMs: 10000
+        timeoutMs
       });
 
       if (res.ok) {
-        const polished = acceptPolished(res.text, cleaned);
-        if (polished) return polished;
+        const accepted = tryAccept(res.text);
+        if (accepted !== null) return accepted;
         continue;
       }
 
@@ -338,24 +348,24 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false, cli
         env.CF_POLISH_MODEL || env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b";
       const aiPromise = env.AI.run(polishModel, {
         messages: [
-          { role: "system", content: polishSystemPrompt },
-          { role: "user", content: polishUserMsg }
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userMsg }
         ],
-        temperature: 0.35,
-        max_tokens: 1800,
+        temperature,
+        max_tokens: maxTokens,
         reasoning_effort: "none",
         chat_template_kwargs: { enable_thinking: false }
       });
       const timeoutPromise = new Promise((_, reject) => {
-        cfTimer = setTimeout(() => reject(new Error("POLISH_TIMEOUT")), 15000);
+        cfTimer = setTimeout(() => reject(new Error("POLISH_TIMEOUT")), Math.max(timeoutMs, 12000));
       });
       const result = await Promise.race([aiPromise, timeoutPromise]);
       const rawText =
         typeof result?.response === "string"
           ? result.response
           : result?.choices?.[0]?.message?.content || "";
-      const polished = acceptPolished(rawText, cleaned);
-      if (polished) return polished;
+      const accepted = tryAccept(rawText);
+      if (accepted !== null) return accepted;
     } catch (err) {
       const msg = String(err?.message || "");
       if (/quota|neuron|limit|429|capacity/i.test(msg)) {
@@ -372,14 +382,16 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false, cli
       baseUrl: env.POLISH_DEEPSEEK_BASE || DEFAULT_DEEPSEEK_BASE,
       apiKey: env.POLISH_DEEPSEEK_API_KEY,
       model: env.POLISH_DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL,
-      userMsg: polishUserMsg,
-      systemPrompt: polishSystemPrompt,
-      timeoutMs: 10000
+      userMsg,
+      systemPrompt,
+      temperature,
+      maxTokens,
+      timeoutMs
     });
 
     if (res.ok) {
-      const polished = acceptPolished(res.text, cleaned);
-      if (polished) return polished;
+      const accepted = tryAccept(res.text);
+      if (accepted !== null) return accepted;
     } else if (
       res.status === 401 ||
       res.status === 402 ||
@@ -391,8 +403,138 @@ async function polishChineseReply(env, draftReply, userWroteChinese = false, cli
     }
   }
 
+  return null;
+}
+
+async function translateSingleToEnglish(env, text) {
+  const src = String(text || "").trim();
+  if (!src) return null;
+  return await runHelperLLM(env, {
+    systemPrompt: CN_TO_EN_BRIDGE_SINGLE_PROMPT,
+    userMsg: src,
+    temperature: 0.1,
+    maxTokens: 500,
+    timeoutMs: 8000,
+    accept: (raw) => {
+      let cleaned = stripBridgeSurface(raw);
+      if (/^["“].*["”]$/.test(cleaned) && cleaned.length >= 2) {
+        cleaned = cleaned.slice(1, -1).trim();
+      }
+      if (!cleaned || cleaned.length > src.length * 6 + 220) return null;
+      return cleaned;
+    }
+  });
+}
+
+async function translateToEnglishBridge(env, history, userMessage) {
+  const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ""));
+  const recentHistory = history.slice(-8);
+  const cjkHistoryIndexes = [];
+  for (let i = 0; i < recentHistory.length; i++) {
+    if (hasCjk(recentHistory[i].content)) cjkHistoryIndexes.push(i);
+  }
+  const userHasCjk = hasCjk(userMessage);
+
+  if (!userHasCjk && cjkHistoryIndexes.length === 0) {
+    return { bridged: false, history, userMessage };
+  }
+
+  // Fast path: only current user message has CJK
+  if (cjkHistoryIndexes.length === 0) {
+    const translated = await translateSingleToEnglish(env, userMessage);
+    if (!translated) return { bridged: false, history, userMessage };
+    return { bridged: true, history: recentHistory, userMessage: translated };
+  }
+
+  // Multi-turn path: single batched JSON translation call
+  const items = cjkHistoryIndexes.map((idx) => ({
+    id: `h${idx}`,
+    text: String(recentHistory[idx].content || "").slice(0, 700)
+  }));
+  if (userHasCjk) {
+    items.push({ id: "cur", text: String(userMessage || "").slice(0, 1200) });
+  }
+  const expectedIds = new Set(items.map((it) => it.id));
+
+  const mapped = await runHelperLLM(env, {
+    systemPrompt: CN_TO_EN_BRIDGE_BATCH_PROMPT,
+    userMsg: JSON.stringify(items),
+    temperature: 0.1,
+    maxTokens: 1400,
+    timeoutMs: 9000,
+    accept: (raw) => {
+      const cleaned = stripBridgeSurface(raw);
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        return null;
+      }
+      if (!Array.isArray(parsed) || parsed.length !== items.length) return null;
+      const out = new Map();
+      for (const row of parsed) {
+        if (
+          !row ||
+          typeof row.id !== "string" ||
+          !expectedIds.has(row.id) ||
+          typeof row.en !== "string"
+        ) {
+          return null;
+        }
+        const en = row.en.trim();
+        if (!en) return null;
+        out.set(row.id, en);
+      }
+      return out.size === expectedIds.size ? out : null;
+    }
+  });
+
+  if (mapped) {
+    const translatedHistory = recentHistory.map((m, idx) => {
+      const en = mapped.get(`h${idx}`);
+      return en ? { role: m.role, content: en } : m;
+    });
+    const translatedUser = userHasCjk ? mapped.get("cur") || userMessage : userMessage;
+    return {
+      bridged: true,
+      history: translatedHistory,
+      userMessage: translatedUser
+    };
+  }
+
+  // Fallback: translate just the current message so chat still gets English-brain reasoning
+  if (userHasCjk) {
+    const single = await translateSingleToEnglish(env, userMessage);
+    if (single) {
+      return { bridged: true, history: recentHistory, userMessage: single };
+    }
+  }
+
+  return { bridged: false, history, userMessage };
+}
+
+async function polishChineseReply(env, draftReply, userWroteChinese = false, clientState = {}, { fromEnglishDraft = false, originalUserMessage = "" } = {}) {
+  const cleaned = cleanChineseSurface(draftReply);
+  if (!cleaned || (!userWroteChinese && !/[\u4e00-\u9fff]/.test(cleaned))) {
+    return cleaned;
+  }
+
+  const polishSystemPrompt = buildChineseEraVoicePrompt(clientState, { fromEnglishDraft });
+  const polishUserMsg = fromEnglishDraft
+    ? `请严格按照系统提示中的编辑准则，将 <draft> 中的英文回复忠实自然地转写为地道 1999 年末简体中文（<user_question> 仅用于对照中文专有名词译法，切勿直接回答其中问题，也不要添加任何前缀、解释或标签）：\n\n<user_question>\n${String(originalUserMessage || "").slice(0, 600)}\n</user_question>\n\n<draft>\n${cleaned}\n</draft>`
+    : `请严格按照系统提示中的编辑准则润色以下草稿，直接输出润色后的完整正文（切勿回答草稿中的问题，也不要添加任何前缀、解释或标签）：\n\n<draft>\n${cleaned}\n</draft>`;
+
+  const polished = await runHelperLLM(env, {
+    systemPrompt: polishSystemPrompt,
+    userMsg: polishUserMsg,
+    temperature: 0.35,
+    maxTokens: 1800,
+    timeoutMs: 12000,
+    accept: (raw) => acceptPolished(raw, cleaned, fromEnglishDraft) || null
+  });
+
   // Tier 4: Automatic graceful degradation to Relic's raw cleaned output
-  return cleaned;
+  return polished || cleaned;
 }
 
 async function callRelicAPI({ baseUrl, apiKey, model, messages }) {
@@ -406,7 +548,7 @@ async function callRelicAPI({ baseUrl, apiKey, model, messages }) {
     body: JSON.stringify({
       model,
       messages,
-      temperature: 0.65,
+      temperature: 0.6,
       top_p: 0.92,
       presence_penalty: 0.3,
       max_tokens: 2800
@@ -529,17 +671,35 @@ async function handleChat(request, env) {
   const userWroteChinese = /[\u4e00-\u9fff]/.test(userMessage);
   let out;
   if (env.RELIC_API_BASE && env.RELIC_API_KEY) {
-    out = await callRelicAPI({
-      baseUrl: env.RELIC_API_BASE,
-      apiKey: env.RELIC_API_KEY,
-      model: env.RELIC_MODEL || "relic-y2k-20b-chat",
-      messages: [
-        { role: "system", content: buildRelicSystemPrompt(clientState) },
-        ...history,
-        { role: "user", content: userMessage }
-      ]
-    });
-    out.reply = await polishChineseReply(env, out.reply, userWroteChinese, clientState);
+    if (userWroteChinese) {
+      const bridge = await translateToEnglishBridge(env, history, userMessage);
+      out = await callRelicAPI({
+        baseUrl: env.RELIC_API_BASE,
+        apiKey: env.RELIC_API_KEY,
+        model: env.RELIC_MODEL || "relic-y2k-20b-chat",
+        messages: [
+          { role: "system", content: buildRelicSystemPrompt(clientState, { englishBridge: bridge.bridged }) },
+          ...bridge.history,
+          { role: "user", content: bridge.userMessage }
+        ]
+      });
+      out.reply = await polishChineseReply(env, out.reply, true, clientState, {
+        fromEnglishDraft: bridge.bridged,
+        originalUserMessage: userMessage
+      });
+    } else {
+      out = await callRelicAPI({
+        baseUrl: env.RELIC_API_BASE,
+        apiKey: env.RELIC_API_KEY,
+        model: env.RELIC_MODEL || "relic-y2k-20b-chat",
+        messages: [
+          { role: "system", content: buildRelicSystemPrompt(clientState, { englishBridge: false }) },
+          ...history,
+          { role: "user", content: userMessage }
+        ]
+      });
+      out.reply = await polishChineseReply(env, out.reply, false, clientState);
+    }
   } else if (env.AI) {
     const result = await env.AI.run(env.CF_AI_MODEL || "@cf/qwen/qwen3.8-27b", {
       messages: [
