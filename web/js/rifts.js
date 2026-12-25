@@ -261,6 +261,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     r1PeerLabel: document.getElementById("rift01PeerLabel"),
     r1Signal: document.getElementById("rift01SignalText"),
     r1Viewport: document.getElementById("rift01Viewport"),
+    r1SpeedHint: document.getElementById("rift01SpeedHint"),
     r1Footer: document.getElementById("rift01Footer"),
     r1Close: document.getElementById("btnRift01Close"),
     r1Done: document.getElementById("btnRift01Done"),
@@ -334,6 +335,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   let pendingInvite = false;
   let inviteHoldActive = false;
   let pendingPostTimer = 0;
+  let followUpTimer = 0;
   let quickReplyBusy = false;
   let finaleActive = false;
   let lastRift03SiteKey = "榕树下文学";
@@ -651,11 +653,11 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       if (pendingActPrompt) {
         const p = pendingActPrompt;
         pendingActPrompt = null;
-        if (!progress.unlocked.has(p.actId) && !chatCtrl?.hasActivePromptForAct?.(p.actId)) {
+        if (!progress.whispersSent.has(p.actId) && !chatCtrl?.hasActivePromptForAct?.(p.actId)) {
           const text = getActOpenerText(p.actId);
           const quickReplies = ACT_QUICK_REPLIES[p.actId] || [];
           if (text && chatCtrl?.appendLocalChatNote) {
-            chatCtrl.scrollToInviteOrChat?.();
+            chatCtrl.focusNyeSession?.({ highlightQuickReplies: false });
             chatCtrl.appendLocalChatNote(text, {
               kind: "rift-prompt",
               meta: {
@@ -663,7 +665,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
                 quickReplies,
                 resolved: false
               },
-              charMs: 33,
+              charMs: p.actId === 3 ? 26 : 30,
               withChime: true
             });
             return;
@@ -678,13 +680,15 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
           progress.whispersSent.add(w.actId);
           saveProgress(progress);
           if (w.text && chatCtrl?.appendLocalChatNote) {
-            chatCtrl.scrollToInviteOrChat?.();
+            chatCtrl.focusNyeSession?.({ highlightQuickReplies: false });
             chatCtrl.appendLocalChatNote(w.text, {
               kind: "rift-whisper",
               charMs: 33,
               withChime: true,
               onDone: () => {
-                if (pendingInvite) scheduleMidnightInvite();
+                if (pendingInvite && !chatCtrl?.hasActivePromptForAct?.(3)) {
+                  scheduleMidnightInvite();
+                }
               }
             });
             return;
@@ -692,7 +696,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
         }
       }
 
-      if (pendingInvite) {
+      if (pendingInvite && !chatCtrl?.hasActivePromptForAct?.(3)) {
         scheduleMidnightInvite();
       }
     }, delay);
@@ -700,6 +704,10 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
 
   function runActFollowUp({ actId, optionId, userText, grantJayMemo = false, doubleHdd = false }) {
     if (quickReplyBusy || finaleActive || isUiBusy()) return;
+    if (followUpTimer) {
+      clearTimeout(followUpTimer);
+      followUpTimer = 0;
+    }
     quickReplyBusy = true;
     chatCtrl?.collapseAllQuickReplies?.();
     if (userText) {
@@ -718,15 +726,19 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     saveProgress(progress);
 
     const followUp = getActFollowUpText(actId, optionId);
-    cancelPendingPostTimer();
-    pendingPostTimer = setTimeout(() => {
-      pendingPostTimer = 0;
+    followUpTimer = setTimeout(() => {
+      followUpTimer = 0;
       quickReplyBusy = false;
-      if (isUiBusy()) return;
+      if (isUiBusy()) {
+        if (followUp) {
+          pendingPlainWhisper = { actId, delayMs: 300, text: followUp };
+        }
+        return;
+      }
       if (followUp && chatCtrl?.appendLocalChatNote) {
         chatCtrl.appendLocalChatNote(followUp, {
           kind: "rift-followup",
-          charMs: 34,
+          charMs: 30,
           withChime: false,
           onDone: () => {
             if (pendingInvite) scheduleMidnightInvite();
@@ -814,6 +826,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   function openSysProps() {
     if (isUiBusy() || !els.sysPropsDialog) return;
     cancelPendingPostTimer();
+    if (!followUpTimer) quickReplyBusy = false;
     clearTimerList(sysPropsTimers);
     sysPropsOpenCall = false;
     if (els.sysPropsNote) els.sysPropsNote.hidden = true;
@@ -827,8 +840,8 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       els.sysPropsNote.hidden = false;
       streamLinesSequentially(els.sysPropsNoteLines, SYSPROPS_NOTE_LINES, {
         tag: "p",
-        charMs: 36,
-        lineGapMs: 380,
+        charMs: 26,
+        lineGapMs: 240,
         era: "paper",
         timers: sysPropsTimers,
         isOpen: () => els.sysPropsDialog.open,
@@ -836,7 +849,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
           if (els.sysPropsNoteAction) els.sysPropsNoteAction.hidden = false;
         }
       });
-    }, 900));
+    }, 500));
   }
 
   els.btnBrandMonitor?.addEventListener("click", openSysProps);
@@ -882,6 +895,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   function startSoftTransitionToR1() {
     if (isUiBusy()) return;
     cancelPendingPostTimer();
+    if (!followUpTimer) quickReplyBusy = false;
     dismissDialToast(false);
     r1Running = true;
     r1CompletedThisRun = false;
@@ -920,6 +934,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       els.r1PeerLabel.textContent = "远端标识：未知节点（待校准）";
       els.r1PeerLabel.classList.remove("peer-revealed");
     }
+    if (els.r1SpeedHint) els.r1SpeedHint.hidden = false;
     if (els.r1Footer) els.r1Footer.hidden = true;
     updateR1Signal(86);
     if (!els.r1Dialog.open) els.r1Dialog.showModal();
@@ -932,6 +947,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       err.className = "r01-carrier-lost";
       err.textContent = "远端信号暂时中断，请稍后再试。";
       els.r1Viewport.appendChild(err);
+      if (els.r1SpeedHint) els.r1SpeedHint.hidden = true;
       if (els.r1Footer) els.r1Footer.hidden = false;
       return;
     }
@@ -962,7 +978,10 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
             isOpen: isCurrentRunOpen,
             onDone: () => {
               r1AccelerateCurrent = null;
-              if (isCurrentRunOpen() && els.r1Footer) els.r1Footer.hidden = false;
+              if (isCurrentRunOpen()) {
+                if (els.r1SpeedHint) els.r1SpeedHint.hidden = true;
+                if (els.r1Footer) els.r1Footer.hidden = false;
+              }
             }
           }
         );
@@ -978,13 +997,19 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
       if (!includeAfterNote) {
         const footerTimer = setTimeout(() => {
           r1AccelerateCurrent = null;
-          if (isCurrentRunOpen() && els.r1Footer) els.r1Footer.hidden = false;
+          if (isCurrentRunOpen()) {
+            if (els.r1SpeedHint) els.r1SpeedHint.hidden = true;
+            if (els.r1Footer) els.r1Footer.hidden = false;
+          }
         }, 900);
         r1Timers.push(footerTimer);
         r1AccelerateCurrent = () => {
           clearTimeout(footerTimer);
           r1AccelerateCurrent = null;
-          if (isCurrentRunOpen() && els.r1Footer) els.r1Footer.hidden = false;
+          if (isCurrentRunOpen()) {
+            if (els.r1SpeedHint) els.r1SpeedHint.hidden = true;
+            if (els.r1Footer) els.r1Footer.hidden = false;
+          }
         };
         return;
       }
@@ -1049,6 +1074,9 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
           timers: r1Timers,
           isOpen: isCurrentRunOpen,
           onDone: () => {
+            if (idx >= revealAt && revealAt >= 0) {
+              r1CompletedThisRun = true;
+            }
             if (idx === revealAt) {
               if (!is1999) {
                 role.textContent = `远端节点（${script.remoteDate || "2026-12-22"}）`;
@@ -1059,6 +1087,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
               }
             }
             if (turn.cutoff) {
+              r1CompletedThisRun = true;
               const cutTimer = setTimeout(() => {
                 if (!isCurrentRunOpen()) return;
                 winamp?.snapCutRiftAudio?.();
@@ -1233,9 +1262,10 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     if (completed) {
       dismissDialToast(false);
       clearInterval(stayCheckTimer);
-      chatCtrl?.scrollToInviteOrChat?.();
-      if (!progress.unlocked.has(3) && !chatCtrl?.hasActivePromptForAct?.(3)) {
-        pendingActPrompt = { actId: 3, delayMs: 480 };
+      unlockActAndCheckFinale(3);
+      chatCtrl?.focusNyeSession?.({ highlightQuickReplies: true });
+      if (!progress.whispersSent.has(3) && !chatCtrl?.hasActivePromptForAct?.(3)) {
+        pendingActPrompt = { actId: 3, delayMs: 380 };
       }
     }
     maybeRunPendingPostModal();
@@ -1271,9 +1301,15 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     winamp?.stopTapeAmbient?.();
     winampUiCtrl?.clearLcdOverride?.();
     winampUiCtrl?.closeDrawer?.();
-    chatCtrl?.scrollToInviteOrChat?.();
-    if (!progress.unlocked.has(2) && !chatCtrl?.hasActivePromptForAct?.(2)) {
-      pendingActPrompt = { actId: 2, delayMs: 420 };
+    if (!progress.unlocked.has(2)) {
+      if (chatCtrl?.hasActivePromptForAct?.(2)) {
+        chatCtrl?.focusNyeSession?.({ highlightQuickReplies: true });
+      } else {
+        chatCtrl?.scrollToInviteOrChat?.();
+        pendingActPrompt = { actId: 2, delayMs: 420 };
+      }
+    } else {
+      chatCtrl?.scrollToInviteOrChat?.();
     }
     maybeRunPendingPostModal();
   });
@@ -1337,9 +1373,15 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   els.r3Ok?.addEventListener("click", () => els.r3Dialog?.close());
   els.r3Dialog?.addEventListener("close", () => {
     clearTimerList(r3Timers);
-    chatCtrl?.scrollToInviteOrChat?.();
-    if (!progress.unlocked.has(1) && !chatCtrl?.hasActivePromptForAct?.(1)) {
-      pendingActPrompt = { actId: 1, delayMs: 420 };
+    if (!progress.unlocked.has(1)) {
+      if (chatCtrl?.hasActivePromptForAct?.(1)) {
+        chatCtrl?.focusNyeSession?.({ highlightQuickReplies: true });
+      } else {
+        chatCtrl?.scrollToInviteOrChat?.();
+        pendingActPrompt = { actId: 1, delayMs: 420 };
+      }
+    } else {
+      chatCtrl?.scrollToInviteOrChat?.();
     }
     maybeRunPendingPostModal();
   });
@@ -1779,6 +1821,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
   function startCrossingCeremony() {
     if (isUiBusy() || progress.hasCrossed || !els.midnightCurtain) return;
     cancelPendingPostTimer();
+    if (!followUpTimer) quickReplyBusy = false;
     clearTimerList(finaleTimers);
     clearDistractionsForClimax();
     chatCtrl?.collapseAllQuickReplies?.();
@@ -1929,7 +1972,7 @@ export function initRifts({ winamp, clockCtrl, snowCtrl, visitorCtrl, winampUiCt
     if (!targetId) return;
     if (chatCtrl?.hasActivePromptForAct?.(targetId)) {
       lastHintAt = now;
-      chatCtrl?.scrollToInviteOrChat?.();
+      chatCtrl?.focusNyeSession?.({ highlightQuickReplies: true });
       return;
     }
     const hintText = RIFT_HINT_TEXTS[targetId] || "";

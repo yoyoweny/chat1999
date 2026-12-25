@@ -736,17 +736,38 @@ function buildQuickReplyRow(msg) {
 }
 
 function collapseAllQuickReplies() {
+  const collapsedActIds = [];
   let changed = false;
   for (const sess of state.sessions) {
     for (const m of sess.messages) {
       if (m.kind === "rift-prompt" && m.meta && !m.meta.resolved && Array.isArray(m.meta.quickReplies)) {
         m.meta.resolved = true;
+        if (Number.isInteger(m.meta.actId)) collapsedActIds.push(m.meta.actId);
         changed = true;
       }
     }
   }
   els.chatViewport.querySelectorAll(".quick-reply-row").forEach((el) => el.remove());
   if (changed) persistSessions();
+  return collapsedActIds;
+}
+
+function focusNyeSession({ highlightQuickReplies = false } = {}) {
+  ensureNyeSession({ focus: !state.busy });
+  window.scrollTo({
+    top: 0,
+    behavior: prefersReducedMotion.matches ? "auto" : "smooth"
+  });
+  els.chatViewport.scrollTop = els.chatViewport.scrollHeight;
+  if (highlightQuickReplies) {
+    const row = els.chatViewport.querySelector(".quick-reply-row");
+    if (row) {
+      row.classList.remove("highlight-pulse");
+      void row.offsetWidth;
+      row.classList.add("highlight-pulse");
+      setTimeout(() => row.classList.remove("highlight-pulse"), 1250);
+    }
+  }
 }
 
 function hasActivePromptForAct(actId) {
@@ -1850,6 +1871,7 @@ async function init() {
       appendLocalChatNote,
       appendLocalUserMessage,
       collapseAllQuickReplies,
+      focusNyeSession,
       hasActivePromptForAct,
       appendDawnDivider,
       appendReceiptCard,
