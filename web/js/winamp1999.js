@@ -26,9 +26,58 @@ function fromSixteenths(events) {
 
 const TRACKS = [
   {
+    id: "farewell-songbie",
+    title: "01. 送别（长亭外）· 世纪末校园电钢 (公版 MIDI)",
+    shortTitle: "01. 送别（长亭外）",
+    tag: "校园公版",
+    bpm: 76,
+    beatsPerBar: 4,
+    bars: 16,
+    loopsPerPlay: 2,
+    leadVoice: "epiano",
+    chords: [
+      { bar: 0, pad: ["C3", "E3", "G3"], bass: "C2" },
+      { bar: 1, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
+      { bar: 2, pad: ["C3", "E3", "G3"], bass: "C2" },
+      { bar: 3, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
+      { bar: 4, pad: ["C3", "E3", "G3"], bass: "C2", split: { pad: ["B2", "E3", "G3"], bass: "E2" } },
+      { bar: 5, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
+      { bar: 6, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
+      { bar: 7, pad: ["C3", "E3", "G3"], bass: "C2" },
+      { bar: 8, pad: ["C3", "F3", "A3"], bass: "F2" },
+      { bar: 9, pad: ["B2", "D3", "G3"], bass: "G1", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
+      { bar: 10, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
+      { bar: 11, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
+      { bar: 12, pad: ["C3", "E3", "G3"], bass: "C2", split: { pad: ["B2", "E3", "G3"], bass: "E2" } },
+      { bar: 13, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
+      { bar: 14, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
+      { bar: 15, pad: ["C3", "E3", "G3"], bass: "C2" }
+    ],
+    melody: [
+      [0, "G4", 1, 0.8], [1, "E4", 0.5, 0.7], [1.5, "G4", 0.5, 0.74], [2, "C5", 2, 0.86],
+      [4, "A4", 1, 0.8], [5, "C5", 1, 0.84], [6, "G4", 2, 0.78],
+      [8, "G4", 1, 0.78], [9, "C4", 0.5, 0.68], [9.5, "D4", 0.5, 0.7], [10, "E4", 1, 0.76], [11, "D4", 0.5, 0.7], [11.5, "C4", 0.5, 0.68],
+      [12, "D4", 3.6, 0.76],
+      [16, "G4", 1, 0.8], [17, "E4", 0.5, 0.7], [17.5, "G4", 0.5, 0.74], [18, "C5", 1.5, 0.86], [19.5, "B4", 0.5, 0.74],
+      [20, "A4", 1, 0.8], [21, "C5", 1, 0.84], [22, "G4", 2, 0.78],
+      [24, "G4", 1, 0.78], [25, "D4", 0.5, 0.7], [25.5, "E4", 0.5, 0.72], [26, "F4", 1, 0.78], [27, "B3", 1, 0.72],
+      [28, "C4", 3.6, 0.82],
+      [32, "A4", 1, 0.82], [33, "C5", 1, 0.86], [34, "C5", 2, 0.88],
+      [36, "B4", 1, 0.82], [37, "A4", 0.5, 0.74], [37.5, "B4", 0.5, 0.78], [38, "C5", 2, 0.86],
+      [40, "A4", 0.5, 0.76], [40.5, "B4", 0.5, 0.78], [41, "C5", 0.5, 0.82], [41.5, "A4", 0.5, 0.76], [42, "A4", 0.5, 0.74], [42.5, "G4", 0.5, 0.72], [43, "E4", 0.5, 0.7], [43.5, "C4", 0.5, 0.68],
+      [44, "D4", 3.6, 0.78],
+      [48, "G4", 1, 0.8], [49, "E4", 0.5, 0.7], [49.5, "G4", 0.5, 0.74], [50, "C5", 1.5, 0.86], [51.5, "B4", 0.5, 0.74],
+      [52, "A4", 1, 0.8], [53, "C5", 1, 0.84], [54, "G4", 2, 0.78],
+      [56, "G4", 1, 0.78], [57, "D4", 0.5, 0.7], [57.5, "E4", 0.5, 0.72], [58, "F4", 1, 0.78], [59, "B3", 1, 0.72],
+      [60, "C4", 3.6, 0.84]
+    ],
+    arpPattern: [0, 2, 1, 2],
+    perc: "none"
+  },
+  {
     id: "auld-lang-syne",
-    title: "01. 友谊地久天长 · 千禧夜八音盒 (公版 MIDI)",
-    shortTitle: "01. 友谊地久天长",
+    title: "02. 友谊地久天长 · 千禧夜八音盒 (公版 MIDI)",
+    shortTitle: "02. 友谊地久天长",
     tag: "跨年公版",
     bpm: 86,
     beatsPerBar: 4,
@@ -77,8 +126,8 @@ const TRACKS = [
   },
   {
     id: "canon-in-d",
-    title: "02. 卡农 D 大调 · 1999 个人主页钢琴 (Canon in D)",
-    shortTitle: "02. 卡农 D 大调",
+    title: "03. 卡农 D 大调 · 1999 个人主页钢琴 (Canon in D)",
+    shortTitle: "03. 卡农 D 大调",
     tag: "主页经典",
     bpm: 74,
     beatsPerBar: 4,
@@ -112,55 +161,6 @@ const TRACKS = [
       [30, "A4", 0.5, 0.74], [30.5, "C#5", 0.5, 0.78], [31, "E5", 0.5, 0.82], [31.5, "A5", 0.5, 0.85]
     ],
     arpPattern: [0, 1, 2, 1],
-    perc: "none"
-  },
-  {
-    id: "farewell-songbie",
-    title: "03. 送别（长亭外）· 世纪末校园电钢 (公版 MIDI)",
-    shortTitle: "03. 送别（长亭外）",
-    tag: "校园公版",
-    bpm: 76,
-    beatsPerBar: 4,
-    bars: 16,
-    loopsPerPlay: 2,
-    leadVoice: "epiano",
-    chords: [
-      { bar: 0, pad: ["C3", "E3", "G3"], bass: "C2" },
-      { bar: 1, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
-      { bar: 2, pad: ["C3", "E3", "G3"], bass: "C2" },
-      { bar: 3, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
-      { bar: 4, pad: ["C3", "E3", "G3"], bass: "C2", split: { pad: ["B2", "E3", "G3"], bass: "E2" } },
-      { bar: 5, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
-      { bar: 6, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
-      { bar: 7, pad: ["C3", "E3", "G3"], bass: "C2" },
-      { bar: 8, pad: ["C3", "F3", "A3"], bass: "F2" },
-      { bar: 9, pad: ["B2", "D3", "G3"], bass: "G1", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
-      { bar: 10, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
-      { bar: 11, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
-      { bar: 12, pad: ["C3", "E3", "G3"], bass: "C2", split: { pad: ["B2", "E3", "G3"], bass: "E2" } },
-      { bar: 13, pad: ["C3", "F3", "A3"], bass: "F2", split: { pad: ["C3", "E3", "G3"], bass: "C2" } },
-      { bar: 14, pad: ["B2", "D3", "F3", "G3"], bass: "G1" },
-      { bar: 15, pad: ["C3", "E3", "G3"], bass: "C2" }
-    ],
-    melody: [
-      [0, "G4", 1, 0.8], [1, "E4", 0.5, 0.7], [1.5, "G4", 0.5, 0.74], [2, "C5", 2, 0.86],
-      [4, "A4", 1, 0.8], [5, "C5", 1, 0.84], [6, "G4", 2, 0.78],
-      [8, "G4", 1, 0.78], [9, "C4", 0.5, 0.68], [9.5, "D4", 0.5, 0.7], [10, "E4", 1, 0.76], [11, "D4", 0.5, 0.7], [11.5, "C4", 0.5, 0.68],
-      [12, "D4", 3.6, 0.76],
-      [16, "G4", 1, 0.8], [17, "E4", 0.5, 0.7], [17.5, "G4", 0.5, 0.74], [18, "C5", 1.5, 0.86], [19.5, "B4", 0.5, 0.74],
-      [20, "A4", 1, 0.8], [21, "C5", 1, 0.84], [22, "G4", 2, 0.78],
-      [24, "G4", 1, 0.78], [25, "D4", 0.5, 0.7], [25.5, "E4", 0.5, 0.72], [26, "F4", 1, 0.78], [27, "B3", 1, 0.72],
-      [28, "C4", 3.6, 0.82],
-      [32, "A4", 1, 0.82], [33, "C5", 1, 0.86], [34, "C5", 2, 0.88],
-      [36, "B4", 1, 0.82], [37, "A4", 0.5, 0.74], [37.5, "B4", 0.5, 0.78], [38, "C5", 2, 0.86],
-      [40, "A4", 0.5, 0.76], [40.5, "B4", 0.5, 0.78], [41, "C5", 0.5, 0.82], [41.5, "A4", 0.5, 0.76], [42, "A4", 0.5, 0.74], [42.5, "G4", 0.5, 0.72], [43, "E4", 0.5, 0.7], [43.5, "C4", 0.5, 0.68],
-      [44, "D4", 3.6, 0.78],
-      [48, "G4", 1, 0.8], [49, "E4", 0.5, 0.7], [49.5, "G4", 0.5, 0.74], [50, "C5", 1.5, 0.86], [51.5, "B4", 0.5, 0.74],
-      [52, "A4", 1, 0.8], [53, "C5", 1, 0.84], [54, "G4", 2, 0.78],
-      [56, "G4", 1, 0.78], [57, "D4", 0.5, 0.7], [57.5, "E4", 0.5, 0.72], [58, "F4", 1, 0.78], [59, "B3", 1, 0.72],
-      [60, "C4", 3.6, 0.84]
-    ],
-    arpPattern: [0, 2, 1, 2],
     perc: "none"
   },
   {
@@ -464,12 +464,9 @@ export function createWinampPlayer({ onStateChange } = {}) {
 
         if (currentBeatInLoop >= totalBeats) {
           currentBeatInLoop = 0;
-          loopsDone += 1;
-          if (loopsDone >= (track.loopsPerPlay || 2)) {
-            loopsDone = 0;
-            trackIndex = (trackIndex + 1) % TRACKS.length;
-            elapsedSec = 0;
-          }
+          loopsDone = 0;
+          elapsedSec = 0;
+          nextBeatTime += spb * 1.5;
         }
       }
       notify();
@@ -894,7 +891,8 @@ export function createWinampPlayer({ onStateChange } = {}) {
     stopScheduler(false);
     playing = true;
     pitchScale = 1;
-    trackIndex = 0; // auld-lang-syne
+    const codaIdx = TRACKS.findIndex((t) => t.id === "auld-lang-syne");
+    trackIndex = codaIdx >= 0 ? codaIdx : 0; // auld-lang-syne
     currentBeatInLoop = 48; // bars 12-15 warm coda
     loopsDone = 1;
     elapsedSec = 33;
